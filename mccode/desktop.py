@@ -1,3 +1,4 @@
+import asyncio
 """Native McCode window: chat workspace plus a real embedded Chromium browser."""
 import os,sys,json,time,subprocess,urllib.request,urllib.parse
 from pathlib import Path
@@ -132,8 +133,8 @@ class VoiceStudioStartup(QRunnable):
 
 class CrawlerStartup(QRunnable):
     """Launch File Scout once and wait without blocking the desktop UI."""
-    def __init__(self,script,timeout=600):
-        super().__init__();self.script=Path(script);self.timeout=timeout;self.signals=PollSignals()
+    def __init__(self,timeout=600):
+        super().__init__();self.timeout=timeout;self.signals=PollSignals()
     @staticmethod
     def ready():
         try:
@@ -144,9 +145,12 @@ class CrawlerStartup(QRunnable):
         result={'ready':False}
         try:
             if not self.ready():
-                if not self.script.is_file():raise FileNotFoundError(f'Crawler launcher not found: {self.script}')
-                shell=os.path.join(os.environ.get('SystemRoot',r'C:\Windows'),'System32','WindowsPowerShell','v1.0','powershell.exe')
-                subprocess.Popen([shell,'-NoProfile','-ExecutionPolicy','Bypass','-File',str(self.script),'-NoBrowser'],cwd=str(self.script.parent),creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+                from .crawler_tool import ensure_service
+                import httpx
+                async def start_service():
+                    async with httpx.AsyncClient(timeout=4) as client:
+                        await ensure_service(client)
+                asyncio.run(start_service())
             deadline=time.monotonic()+self.timeout
             while time.monotonic()<deadline:
                 if self.ready():result={'ready':True};break
@@ -485,7 +489,7 @@ class Window(QMainWindow):
         self.crawler_view.setHtml(self._tool_status_html('Starting Crawler','Starting File Scout in the background. McCode will keep checking until it is ready.'))
         self.statusBar().showMessage('Starting Crawler · waiting for File Scout…')
         if not self.crawler_start_pending:
-            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup(ROOT/'Start-File-Scout.ps1');self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
+            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup();self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
         return self.crawler_view
     def crawler_start_finished(self,result):
         self.crawler_start_pending=False;self.crawler_ready=bool(result.get('ready'))

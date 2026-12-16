@@ -10,9 +10,26 @@ McCode² is a Windows coding workspace. Pick a model, point it at a project, and
 
 [Install](#install-on-windows) · [Connect a model](#connect-a-model) · [Harness²](#how-harness²-works) · [Feature guide](#feature-guide) · [Troubleshooting](#troubleshooting) · [License](#license)
 
+[Local files](#search-edit-and-restore-local-files) · [File Scout](#file-scout) · [Tor Browser](#tor-browser) · [VoiceStudio](#voicestudio-and-dictation) · [OpenPGP](#openpgp-notepad) · [Security review](#three-review-tools) · [Devices](#pair-and-manage-other-devices)
+
 ## Install on Windows
 
-Use a standard Windows account, Git, PowerShell and 64-bit Python 3.14. The desktop shell uses PySide6 and Chromium. Windows-specific dependencies include pywin32. You can also download the source ZIP from GitHub, extract it and start at the virtual environment step in the project folder.
+### Download a ready-to-run build
+
+| Download | Best for | How to start |
+| --- | --- | --- |
+| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/McCode-1.0.1-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
+| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/McCode-1.0.1-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
+| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.1-windows-x64.msi` in PowerShell and compare the hash for that filename. |
+
+These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control. Optional programs such as Tor Browser, VoiceStudio, GnuPG and Ghidra are separate downloads.
+
+The MSI installs to `%LOCALAPPDATA%\McCodeHarness`. Remove it from Windows **Installed apps**. Back up your local data before replacing an installation. The portable copy keeps application data beside the launcher, so moving that folder can also move credentials or chat history. Close any other McCode server before starting a different copy. The launcher can reuse a server on port 5123.
+
+### Run from source
+
+
+Use a standard Windows account, Git, PowerShell and 64-bit Python 3.12 (tested with 3.12.10). The desktop shell uses PySide6 and Chromium. Windows-specific dependencies include pywin32. You can also download the source ZIP from GitHub, extract it and start at the virtual environment step in the project folder.
 
 ```powershell
 git clone https://github.com/McCodeHarness/McCode.git
@@ -90,6 +107,38 @@ The [engine](mccode/harness2/engine.py) also supports sequential refinement (`se
 
 ## Feature guide
 
+### Start a project and organize conversations
+
+- **Task brief** turns a desired outcome and acceptance criteria into an editable prompt. Choose whether to request a plan first and run verification. Review the draft in the composer before sending. Unfinished briefs can be recovered on the same device.
+- **Workspace selection** remembers up to eight recent folders. McCode warns when a folder looks like build output and can suggest a matching source folder. Reopening an older chat can also reveal a workspace mismatch.
+- **Recent chats** support pinning, renaming and deletion. Mark a thread **Active**, **Parked** or **Done** to organize the sidebar. Pins and status labels are local to the device.
+- **Branch** explores a different direction in a new conversation. **Revert** rolls the current conversation back to an earlier prompt for editing. Stop the active run first. To undo file changes, use workspace history or Git separately.
+- Click the thread badge to copy an `@thread:` reference or **Shift+click** to insert it in the composer. Response actions can draft a request to implement an idea, clarify it or suggest an alternative. **Jump to latest** brings you back to live output after reading earlier messages.
+
+### Customize the workspace and model picker
+
+The dark plum interface has collapsible side panels, a resizable sidebar and adjustable space for chats and tools. Drag the divider above the tools, use its arrow keys or double-click to reset it. The session panel collects edited files, links and images while terminal transcripts stay in the bottom dock. Click the build version for release history.
+
+Search the model picker, pin favorite profiles or filter by **Coding**, **Vision**, **Fast** and **Long context**. These filters use profile descriptions. Edit **Task specialization** in Settings to describe a custom profile. Each profile can set its own output limit and become the default. Settings also control spell checking, the context compaction threshold and provider request intervals.
+
+### Manage agents and the optional Linux guest
+
+From **Bots**, add or edit workers, select allowed built-in tools and MCP servers for each, choose **Set manager**, then **Start team chat**. The activity view shows agent work as it happens. Use **Scheduled tasks** to inspect upcoming runs and past results, run a task immediately or pause it.
+
+**Bots → Bot computer** controls a separately provisioned Alpine Linux guest under QEMU. Start it to run Linux commands and see output, errors and exit codes. Shut down the guest before saving or restoring a named snapshot. Restoring replaces changes made since that snapshot. The guest disk must be supplied separately.
+
+### Recover files and manage terminal sessions
+
+Open workspace history to compare checkpoints, inspect changed paths and open a file in the editor. Restore a specific file from a checkpoint when only that change needs to be reversed.
+
+The terminal lets you select a shell and working directory, run with **Ctrl+Enter**, copy output or clear the visible transcript. The privilege badge shows the current Windows permission level. **Elevate** requests Windows approval. The separate process cleanup action can interrupt McCode child processes, including MCP servers, so check active work first.
+
+### Pair and manage other devices
+
+Open **Settings & models → Manage devices** to see pairing addresses, identify recently active devices and disconnect individual clients. From a trusted phone or computer, open the host address and enter a device name and pairing code. The host must stay awake.
+
+When the desktop is idle with an empty composer, it can follow incoming remote work. If you are drafting or running another task, use **Open updated chat** when ready. Reconnecting clients catch up from saved history. On supported phones, dictation inserts text into the draft for review before sending.
+
 ### Chat and workflow
 
 | Control | What it does |
@@ -109,7 +158,7 @@ The [engine](mccode/harness2/engine.py) also supports sequential refinement (`se
 - **Terminal dock** shares PowerShell output with the agent and subagents. Run CMD commands, Python or background jobs with PIDs and logs. **Kill & Relaunch** resets the foreground shell. Independent background jobs can outlive it. Use standard permissions unless elevation is essential.
 - **Browser and desktop** tools include embedded Chromium, bookmarks, Playwright automation, screenshots, mouse and keyboard control. Agents coordinate access to the shared desktop. Optional integrations include a crawler service and Tor Browser.
 - **Review tools** include source security checks and interfaces for authorized site checks and binary analysis. External tooling such as Ghidra and Apktool requires separate installation. Review findings manually and use these features only on assets you have permission to inspect.
-- **Remote development** includes saved SSH connections, remote commands and SFTP listing, upload and download.
+- **Remote development** includes saved SSH connections, remote commands and SFTP listing, upload and download. The client supports passwords, key files and SSH agents. It accepts the first host key and saves it in `data/ssh_known_hosts`. Confirm the server identity before connecting.
 
 ### Teams, skills and MCP
 
@@ -137,16 +186,115 @@ The Model Context Protocol client supports local **stdio** commands and **Stream
 
 Browse the official MCP Registry, Smithery, PulseMCP, MCP.so and Glama from the marketplace hub. Search capabilities vary by catalog. Review imported manifests, commands, arguments, environment variables and permissions before connecting. A local MCP server runs code on your computer.
 
-### Voice, devices and private tools
+## File Scout
 
-- **Dictation** supports Windows speech recognition, browser speech and provider transcription. Optional VoiceStudio integration adds voice listing, synthesis and transcription through a separately installed backend.
-- **Phone companion** pairing mirrors chat activity while execution stays on the host PC. The gateway uses port 5124 and separate pairing settings. Treat a paired device as access to the host. Keep pairing codes private and use a trusted network.
-- **Vault** uses Windows DPAPI for saved vault entries, including passwords, addresses, cards and SSH connections. It supports password CSV import and origin-matched autofill. Protect plaintext exports separately.
-- **Clipboard PGP** integrates with GnuPG for encryption, decryption, signing and verification using your own keys.
+Use File Scout to monitor public links over time. For example, ask McCode “Watch the public reports page for PDFs with annual in the filename. Check every hour, then show me the first ten matches.” Include the page URL. The agent starts the local service on demand. To run the dashboard separately, use the repository root and your McCode virtual environment.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r .\tools\file_crawler\requirements.txt
+.\.venv\Scripts\python.exe -m tools.file_crawler.server
+```
+
+Open [File Scout](http://127.0.0.1:5127/). Closing the tab leaves the service running. Use **Stop** to end a scan.
+
+### Build a search
+
+1. Enter one query per line or add starting URLs under **Sources and crawl controls**. The query builder can restrict a search to a site, phrase, title or URL. Review the generated terms before starting. Bing RSS and DuckDuckGo need no key. Brave and Google results via Serper require keys from those services.
+2. For annual reports, set the filename to `*annual*` and the extension to `pdf`. Partial names work too. Use `?` for one character and `*` for any sequence. Separate multiple extensions with spaces or commas. Each populated filter must match.
+3. To find pages mentioning a phrase, clear both file fields, including the default extensions, and enter **Web text**. Matching is literal and case-insensitive across the first 1,048,576 characters of raw HTML, including comments and scripts. With file filters active, this checks the linking page. It does not read the contents of linked PDFs.
+4. Check the dates before starting. **Equal dates always mean the last 24 hours**, even if you selected a historical date. Different dates include both days in the default America/New_York time zone. A date filter excludes unknown dates. For older reports, widen the range or ask the agent to clear both date bounds. The broader date policy also accepts publication or modification evidence.
+5. Set the interval to at least 60 seconds, choose 1–1,000 pages per cycle and allow 1–4 concurrent requests. Search indexes, robots rules, unavailable pages and missing metadata all affect coverage. For sparse results, try a direct starting URL and fewer filters.
+
+The agent's `crawler` tool supports `list`, `create`, `configure`, `save`, `start`, `status`, `results` and `stop`. Creating another bot through the agent requires the native desktop window. Use the returned `instance_id` for follow-up requests. Each bot has its own run, results and Sheets queue. Saving replaces the shared settings preset. A start request returns immediately, so check status later. The agent returns up to 200 results at a time.
+
+### Indexing, exports and archives
+
+File Scout keeps a SQLite queue of URLs and a local results index under `data/file-crawler/`. It records each search-term and file-URL pair once. Two queries can therefore return the same file. Normal discovery stores links and metadata. Check the destination and sharing permissions before opening files.
+
+- **CSV** exports up to one million rows with the search term, hosting URL, date and download link. No Google account is required.
+- **Google Sheets** can append matches as they arrive. Enable the Sheets API for your desktop OAuth client, put its JSON at `data/google-client.json` or choose a different path in advanced settings, enter your own account email and select **Connect Google & create sheet**. For an existing sheet, provide its URL, worksheet and authorized credentials. Give any service account edit access. A local delivery journal keeps pending rows across retries. Export necessary data before purging matches or pending deliveries.
+- **Website archive** saves a readable local copy of public pages from one origin. Enter the final homepage URL, an absolute parent folder and a limit of 1–5,000 URLs. Optionally include linked images and PDFs. The dashboard lists limits of 8 MiB per file and 500 MiB overall. Archives run separately from searches and Sheets. The agent can use `archive_start`, `archive_status` and `archive_stop`.
+
+## Search, edit and restore local files
+
+Select a project workspace before editing. Try “Find every Python call to load_settings, read the surrounding code and show me the smallest change.” Local discovery walks the folder on demand. It skips `.git`, `node_modules`, `.venv`, `__pycache__`, `dist`, `build` and `backup`. If results are truncated, narrow the folder or filename pattern.
+
+| Tool | Practical behavior |
+| --- | --- |
+| `list_files` | Use a filename glob such as `*.py` and enable recursion for nested directories. Returns up to 200 entries. |
+| `search_text` | Searches recursively for a case-insensitive literal. Returns up to 100 matching lines with paths, line numbers and 500-character previews. Skips files above 2,000,000 bytes. Both discovery tools stop after 20,000 scanned entries. |
+| `read_file` | Reads UTF-8 text in chunks of up to 100,000 characters. Use a zero-based character offset to continue. |
+| `edit_file` | Replaces an exact passage. Include enough surrounding text to make the match unique or deliberately set `replace_all`. |
+| `write_file` | Creates parent directories and writes the entire UTF-8 file, replacing existing contents. |
+| `undo` | Restores one previous copy at a time. Edits and writes keep up to three prior copies under `backup/`. Changes from shell commands and other applications bypass this rotation. |
+| `history` | Take a named snapshot, list versions, compare files, inspect old contents or restore a file or version. Review the diff first. A full restore with `prune` also deletes newer files absent from the snapshot. |
+
+## Browser, Tor and desktop automation
+
+| What you need | Where to start | What happens |
+| --- | --- | --- |
+| A quick answer from a public page | Ask for a web search, then ask to read a result | `web_search` returns up to ten titles, snippets and URLs. `web_fetch` reads a selected page without taking over a tab. |
+| A site with a login or forms | **Browser** | The desktop shell hosts Chromium with tabs, navigation, a download folder, searchable bookmarks and persistent sessions. The browser tool can inspect a page, switch tabs and interact with controls. |
+| The separate Tor Browser | **Tor Browser** in the desktop toolbar | McCode attaches the installed browser, checks its route and can open supported addresses. |
+| A native Windows program | Ask the agent to inspect the desktop | A vision-capable model can use screenshots, pointer actions, dragging, scrolling, typing and keyboard shortcuts. Coordinate actions use the primary screen. |
+
+### Tor Browser
+
+Install Tor Browser separately. If discovery fails, set `MCCODE_TOR_BROWSER_PATH` to the installed browser location before starting McCode. Select **Tor Browser**, complete any connection prompt in its window, and use the arrow beside the button to **Pop out Tor Browser** or **Dock Tor Browser**. The desktop can bring a detached window back into view.
+
+The `tor_browser` tool can check installation and connection status, list tabs, inspect page elements, click or type into a selected control, or work from a fresh window screenshot. It supports HTTPS destinations and HTTP or HTTPS onion addresses. If the embedded browser closes or the route cannot be verified within 90 seconds, navigation stops. McCode does not retry that destination through ordinary Chromium.
+
+Only that browser uses its Tor connection. Model requests, search, File Scout and other integrations use their own connections. Text or screenshots sent to a hosted model can include information visible in the browser. Keep sensitive sessions separate.
+
+### Desktop coordination
+
+A desktop workflow holds control across several actions. Release it before asking another agent to work with the mouse or keyboard. The activity panel shows progress. Use **Stop** to interrupt the run and inspect the application before resuming. Pages, files and tool output may contain untrusted instructions.
+
+## VoiceStudio and dictation
+
+**Voice Studio** on the Windows toolbar opens the local VoiceStudio interface in the right panel. Install VoiceStudio separately. McCode looks for the Windows app under `%LOCALAPPDATA%\Programs\VoiceStudio` and its service at `http://127.0.0.1:3900`. For a custom installation, set `voicestudio.exe` and `voicestudio.url` inside the local configuration's `voicestudio` object. Start with a status check if the panel is blank.
+
+| Task | Example request |
+| --- | --- |
+| Check the connection | “Check VoiceStudio status, start it if necessary and list the available voices.” |
+| Generate narration | “Read the first paragraph of the release notes in the default voice and save it to voice/intro.wav.” |
+| Make subtitles | “Transcribe the project recording demo.wav as WebVTT and save the result beside it.” |
+
+The `voice` tool supports `status`, `start`, `voices`, `speak` and `transcribe`. Speech accepts up to 4,096 characters per request, a model and voice, language, delivery instructions and speed from 0.25× to 4×. Choose WAV, MP3, Opus, AAC, FLAC or PCM. The output extension must match. Without a filename, audio goes in the project's `voice/` folder. Transcription can return text, JSON, detailed JSON, SRT or VTT. See the [VoiceStudio guide](skills/voicestudio/SKILL.md) for tool arguments.
+
+For **dictating a prompt**, open **Settings & models → Speech input**. Choose local Windows recognition, browser recognition or a provider transcription API. The provider option uses a provider ID and transcription model and can send recorded audio off the computer. Review the draft before sending.
+
+## Encryption, passwords and security
+
+### OpenPGP Notepad
+
+The desktop **Encrypt\Decrypt** button opens a separate text editor. Install GnuPG, for example through Gpg4win, if McCode cannot find `gpg.exe`. McCode uses a dedicated keyring under `%LOCALAPPDATA%\McCode\OpenPGP`. Treat that folder as sensitive even when the application runs from a portable ZIP.
+
+1. Choose **Import key file** or paste an armored key and use **Import Notepad**. Compare the key fingerprint with a trusted copy before choosing a recipient.
+2. Type a message or select **Read clipboard**. The plaintext limit is 2 MiB. Select **Encrypt for me**, **Encrypt for others**, **Encrypt with password** or a combination. Add **Sign as** to sign the message. Signing alone leaves the message readable.
+3. Choose **Encrypt Notepad** and complete any GnuPG prompt. Use **Copy** to put the result on the clipboard. For a message you want to read later, include your own encryption key as a recipient.
+4. To read a received message, paste it into the notepad, choose a private key if necessary and use **Decrypt / Verify Notepad**. Check the reported signer and fingerprint. Avoid pasting private keys or plaintext into chat.
+
+### Personal vault and browser credentials
+
+The [vault](mccode/vault.py) stores local entries using Windows DPAPI tied to the Windows user. The release starts empty. **Personal vault** manages passwords, addresses, payment details, saved SSH connections and imported bookmarks. Password CSV imports can contain plaintext. Keep import files outside shared folders.
+
+The agent can list entry metadata and request autofill. Password matching uses the saved origin, including scheme and port. Review the current browser address before filling. The desktop can offer to save updated credentials after a form submission. This storage is separate from model settings, the OpenPGP keyring and browser sessions.
+
+### Three review tools
+
+| Control | What it reviews | What you can do with the result |
+| --- | --- | --- |
+| **Security review** | Local, read-only source review for possible embedded credentials, outbound credential transfer, unsafe command or SQL construction, deserialization, HTML insertion, disabled TLS checks and unsafe paths | Choose a project, run the review, filter findings by severity and download the report. Review each match in context. Pattern checks can miss problems or flag safe code. |
+| **CyberSecurity** | An authorized website baseline covering the homepage, HTTPS certificate, response headers and cookie flags, with an optional connection-only check | Confirm ownership or permission before the check. Inspect the evidence and recommendations or download JSON. The panel blocks private and reserved addresses and does not submit forms or log in. |
+| **Decompile** | Static inspection of a selected workspace binary with Ghidra, or Android package decoding with Apktool | Record what the analysis should establish, inspect the job log and history, and download generated C where available. The review criterion is a note for the reviewer. Decompiled output can differ from the original source. |
+
+For **Decompile**, supply your own Ghidra and Java installations with `MCCODE_GHIDRA_HOME` and `MCCODE_GHIDRA_JAVA_HOME`. Set `MCCODE_APK_TOOL_HOME` for APK Easy Tool. The panel limits selection to project files, skips symbolic links and accepts supported binaries up to 2 GiB. Only analyze material you are authorized to inspect.
+
 
 ## Local data and privacy
 
-The application runs locally. Hosted inference, vision, transcription, cloud runtimes and remote tools can send content outside your computer. Check recipients before attaching files, screenshots or logs.
+The application runs locally. The phone companion uses a separate gateway on port 5124. Keep the service on a trusted network. Anyone with access to the running local settings interface may be able to view configured keys. Hosted inference, vision, transcription, cloud runtimes and remote tools can send content outside your computer. Check recipients before attaching files, screenshots or logs.
 
 | Path | Contents |
 | --- | --- |
@@ -170,6 +318,10 @@ For providers with an `api_key_env` field, use the named environment variable or
 | Requests wait or return 429 | Review the provider's minimum interval, rate-limit cooldown and quota. Pause queued work before retrying. |
 | Parallel mode will not start | Verify the `JEV` profile and its provider. Use single-agent mode while configuring the judge. |
 | The browser tool cannot start | Install Chromium using the same virtual environment as McCode. For embedded controls, launch the desktop shell. |
+
+## Building the Windows packages
+
+See the [packaging instructions](packaging/README.md) for the runtime layout, launcher and installer build.
 
 ## Contributing
 
