@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+httpx
+mcp
+playwright>=1.63
+websockets>=15,<18
+pyautogui
+pillow
+python-multipart
+pytest
+PySide6
+beautifulsoup4
+uv
+paramiko
+APScheduler<4
+tzdata
+pywin32

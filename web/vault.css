@@ -1,0 +1,63 @@
+/* Vault workbench, scoped to leave the SSH and scheduling cards unchanged. */
+#workbench .mv {
+  --mv-surface: #2a1930;
+  --mv-border: #54375c;
+  --mv-accent: #e9afe7;
+  color: var(--text,#f3ebf6);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.mv .mv-tabs, .mv .mv-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.mv .mv-tabs {
+  gap:4px;
+  border-bottom:1px solid var(--mv-border);
+  padding:0 0 12px;
+  margin:8px 0 18px;
+}
+.mv .mv-tabs button {
+  color:var(--muted,#b9aabb);
+  border:1px solid transparent;
+  background:transparent;
+  padding:8px 14px;
+  border-radius:8px;
+}
+.mv .mv-tabs button:last-child { margin-left:auto }
+.mv .mv-tabs button:hover, .mv .mv-tabs button[aria-pressed=true] {
+  border-color:#805488;
+  background:#48244e;
+  color:#ffdefc;
+}
+.mv .mv-row button { font-size:12px; padding:8px 12px; white-space:nowrap }
+.mv .mv-row input { flex:1 1 120px; min-width:0; margin:0; width:auto }
+.mv .mv-row select { width:auto; margin:0; min-width:112px }
+.mv .mv-tools input { flex-basis:215px }
+.mv .mv-list { display:grid; gap:6px; max-height:55vh; overflow:auto; padding-right:4px }
+.mv .mv-entry {
+  border:1px solid var(--mv-border);
+  border-radius:10px;
+  background:var(--mv-surface);
+  padding:12px;
+}
+.mv .mv-detail { min-width:0; flex:1 1 190px; overflow-wrap:anywhere }
+.mv .mv-detail b { font-size:14px }
+.mv .mv-kind { color:var(--mv-accent); width:56px; text-align:center; font-size:12px }
+.mv .mv-remove { border-color:transparent; background:transparent; color:#e8a5c0 }
+.mv .mv-remove:hover { background:#4e263b; border-color:#955072 }
+.mv .mv-content h3 { font-size:14px; letter-spacing:.15px; color:var(--mv-accent); margin:20px 0 8px }
+.mv .mv-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 18px; margin-bottom:18px }
+.mv .mv-grid label { display:block; margin:0 0 5px; font-size:12px; color:#dfcce3 }
+.mv .mv-grid input { min-width:0; padding:9px 10px }
+.mv .mv-grid input:disabled { color:#e8a5c0; opacity:.7 }
+.mv .mv-grid .mv-row { flex-wrap:nowrap; gap:5px }
+.mv .mv-grid .mv-row button { font-size:11px; padding:8px }
+.mv .mv-source { padding:16px; background:var(--mv-surface); border:1px solid var(--mv-border); border-radius:10px }
+.mv .mv-source p { margin:6px 0 0 }
+.mv .mv-log { overflow-wrap:anywhere; color:var(--mv-accent) }
+.mv .mv-footer { position:sticky; bottom:0; padding:12px 0; border-top:1px solid var(--mv-border); background:#211426 }
+.mv :is(button,input,select):focus-visible { outline:2px solid #d8a1e0; outline-offset:2px }
+@media(max-width:760px) {
+  .mv .mv-grid { grid-template-columns:minmax(0,1fr) }
+  .mv .mv-tabs button:last-child { margin-left:0 }
+  .mv .mv-tabs button { padding:7px }
+  .mv .mv-detail { flex-basis:calc(100% - 66px) }
+}

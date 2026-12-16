@@ -1,0 +1,17 @@
+/* Discover installed capabilities and prepare a deliberate request for review. */
+(()=>{
+ const button=document.querySelector('#skillsBtn');if(!button)return;
+ const groups={all:()=>true,design:s=>/design|interface|accessibility|typography|impeccable|taste/i.test(s.name+' '+s.description),seo:s=>/\bseo\b|search engine/i.test(s.name+' '+s.description),security:s=>/security|vulnerabilit|audit/i.test(s.name+' '+s.description),workflow:s=>/planning|debug|testing|workflow|superpowers|verification/i.test(s.name+' '+s.description)};
+ function description(content){const match=/^description:\s*(.*?)(?=\n[\w-]+:|\n---)/ms.exec(content);return (match?.[1]||'Open the instructions to learn when to use this skill.').replace(/^[>|]\s*/,'').replace(/^['"]|['"]$/g,'').replace(/\s+/g,' ').trim()}
+ button.onclick=async()=>{
+  document.querySelector('#libraryTitle').textContent='Skills · choose a capability';
+  const root=document.querySelector('#libraryContent');root.replaceChildren();root.classList.add('skill-library');
+  const intro=el('p','Find an installed skill, then prepare a request in chat. Your draft stays available for review.','muted');
+  const search=el('input');search.type='search';search.placeholder='Search skills by name or purpose…';search.setAttribute('aria-label','Search installed skills');
+  const tabs=el('div',undefined,'skill-library-filters'),count=el('p','','muted'),list=el('div',undefined,'skill-library-results');count.setAttribute('role','status');
+  root.append(intro,search,tabs,count,list);document.querySelector('#library').showModal();let selected='all',skills=[];
+  function render(){const query=search.value.toLowerCase().trim(),matches=skills.filter(skill=>groups[selected](skill)&&(!query||(skill.name+' '+skill.description).toLowerCase().includes(query)));count.textContent=matches.length+' of '+skills.length+' installed skills';list.replaceChildren();for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.group===selected));if(!matches.length)list.append(el('p','No matching skills. Try a broader search or another category.','muted'));for(const skill of matches){const card=el('article',undefined,'skill-library-card'),name=el('h3',skill.name),summary=el('p',skill.description,'skill-library-description'),prepare=el('button','Prepare request','primary');prepare.type='button';prepare.onclick=()=>{const prompt=document.querySelector('#prompt'),draft=prompt.value.trim();prompt.value='Use the '+skill.name+' skill. Read its instructions with the skills tool before proceeding.\n\n'+(draft||'Help me apply this skill to the current project. First inspect the relevant context and explain the proposed next step.');prompt.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('#library').close();prompt.focus();toast('Skill request prepared. Review it before sending.')};const details=el('details'),label=el('summary','Read skill instructions');details.append(label,el('pre',skill.content));card.append(name,summary,prepare,details);list.append(card)}}
+  for(const [key,label] of [['all','All'],['design','Design'],['seo','SEO'],['security','Security'],['workflow','Workflow']]){const tab=el('button',label);tab.type='button';tab.dataset.group=key;tab.onclick=()=>{selected=key;render()};tabs.append(tab)}search.oninput=render;
+  try{skills=(await api('/skills')).map(skill=>({...skill,description:description(skill.content)})).sort((a,b)=>a.name.localeCompare(b.name));render();search.focus()}catch(error){count.textContent='Could not load skills: '+error.message}
+ };
+})();

@@ -1,0 +1,5 @@
+/* Format completed assistant prose; fenced code remains owned by app.js. */
+window.mcRenderProse=(container,text)=>{
+ const block=document.createElement('div');block.className='rich-response';
+ try{const html=marked.parse(String(text),{gfm:true,breaks:false});const fragment=DOMPurify.sanitize(html,{RETURN_DOM_FRAGMENT:true,ALLOWED_TAGS:['p','h1','h2','h3','h4','h5','h6','strong','em','del','ul','ol','li','blockquote','hr','br','code','pre','a','table','thead','tbody','tr','th','td'],ALLOWED_ATTR:['href','title','start'],ALLOW_DATA_ATTR:false});block.append(fragment);for(const link of block.querySelectorAll('a')){const href=link.getAttribute('href')||'';if(!/^(https?:|mailto:)/i.test(href)){link.removeAttribute('href');continue}link.target='_blank';link.rel='noopener noreferrer'}for(const table of block.querySelectorAll('table')){const wrap=document.createElement('div');wrap.className='response-table';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Response table');table.before(wrap);wrap.append(table)}}catch{block.textContent=String(text)}container.append(block);
+};

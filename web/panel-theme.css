@@ -1,0 +1,21 @@
+/* Desktop utility pages share a type scale and adapt to the split pane. */
+@font-face{font-family:Studio;src:local('Segoe UI Variable'),local('Segoe UI')}
+:root {--bg:#140f19;--panel:#221928;--border:#4a3654;--text:#f7effb;--muted:#c7b6cf;--accent:#f0b4e9}
+body{font-family:Studio,'Segoe UI',sans-serif;background:radial-gradient(ellipse at 90% -15%,#51285460,transparent 480px),var(--bg);min-height:100vh}
+.shell{padding:clamp(14px,3.8vw,34px);min-width:0}
+.shell>header{align-items:flex-start;flex-wrap:wrap;gap:14px;margin:0 0 22px}
+.shell>header>div{flex:1 1 320px}
+.eyebrow{font-size:10px;font-weight:650;letter-spacing:.14em}
+h1,h2{letter-spacing:-.035em;font-weight:600}
+h1{font-size:clamp(27px,5vw,37px);line-height:1.2}
+h2{font-size:18px}
+.intro,.scope,.note{line-height:1.58;overflow-wrap:anywhere}
+.card{padding:clamp(14px,3vw,24px);border-radius:16px;border-color:var(--border);box-shadow:0 10px 24px #08050e29}
+.shell input:not([type=checkbox]),.shell select,.shell textarea{background:#17111d;color:var(--text);border-radius:9px;border-color:#5a4264;max-width:100%;min-width:0}
+.shell :is(input,button,textarea,select):focus-visible{outline:2px solid #ebaee7;outline-offset:3px}
+.shell button{border-radius:10px;max-width:100%}
+.shell button#start {background:linear-gradient(115deg,#f0b6e5,#ceaffc);border:0;color:#29162a;font-weight:650}
+.shell button#start:disabled{opacity:.55}
+.shell pre{border-radius:10px;background:#140f19}
+.shell .badge{font-size:11px;background:#2b2033;white-space:normal}
+@media(max-width:480px){.shell>header{gap:10px}.shell .card{margin-block:12px}.shell .card :is(.reporthead,.outhead){flex-wrap:wrap}}

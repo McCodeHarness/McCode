@@ -1,0 +1,57 @@
+html { color-scheme: dark; background: #17111c; }
+* { box-sizing: border-box; }
+html body.browser-home {
+  margin: 0;
+  background: radial-gradient(ellipse at 20% 0%, #2e1e34 0%, transparent 490px), #17111c;
+  min-height: 100vh;
+  color: #f3edf6;
+  font: 14px/1.55 "Segoe UI", sans-serif;
+  padding: clamp(28px, 7vh, 80px) clamp(16px, 6vw, 64px);
+}
+.browser-home main { margin: 0 auto; max-width: 850px; }
+.browser-home header { display: flex; align-items: center; gap: 11px; }
+.globe { width: 38px; color: #e5a8df; flex: none; }
+h1, h2, h3 { font-weight: 600; line-height: 1.25; margin: 0; }
+h1 { font-size: clamp(23px,5vw,35px); letter-spacing: -.045em; }
+h1 span { font-weight: 400; color: #e6c9e9; }
+p { color: #c5b3cc; margin: 10px 0 20px; }
+form { position: relative; }
+form svg { width: 20px; position: absolute; left: 16px; top: calc(50% - 10px); color: #e2b6df; }
+input {
+  display: block; width: 100%; padding: 10px 13px; font: inherit;
+  border: 1px solid #54405b; background: #17101b; color: #fcf6ff; border-radius: 8px;
+}
+input::placeholder { color: #baa9c1; }
+input:focus { outline: none; border-color: #c486c4; box-shadow: 0 0 0 3px #c486c41a; }
+form input { padding: 15px 58px 15px 48px; font-size: 16px; border-radius: 12px; }
+form button {
+  position: absolute; top: 9px; right: 9px; width: 39px; height: 39px; cursor: pointer;
+  color: #fff; background: #85317e; border: 1px solid #aa549f; border-radius: 8px;
+  font: 21px "Segoe UI Symbol";
+}
+form button:hover { background: #a33f99; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 15px; font-size: 13px; }
+a { color: #e4b7e4; text-decoration: none; }
+a:hover { color: white; text-decoration: underline; text-underline-offset: 3px; }
+a:focus-visible, summary:focus-visible, button:focus-visible { outline: 2px solid #d595d1; outline-offset: 3px; }
+.browser-home .imported-bookmarks { border-top: 1px solid #45334d; margin-top: 32px; padding-top: 24px; }
+.bookmark-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; margin-bottom: 13px; }
+.bookmark-heading h2 { font-size: 20px; letter-spacing: -.025em; }
+.browser-home .bookmark-count, .browser-home .bookmark-profile-count { color: #c1b0c7; font-size: 12px; font-weight: 400; }
+.bookmark-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.browser-home .bookmark-profile { margin-top: 13px; padding: 14px 16px; border: 1px solid #403048; border-radius: 9px; background: #221927; overflow-wrap: anywhere; }
+.bookmark-profile h3 { font-size: 15px; display: flex; align-items: baseline; gap: 12px; justify-content: space-between; }
+.bookmark-folder { margin-top: 7px; }
+.bookmark-folder .bookmark-folder { margin-left: 12px; padding-left: 10px; border-left: 1px solid #493451; }
+.bookmark-folder>summary { cursor: pointer; padding: 2px 0; }
+.bookmark-folder>summary::marker { color: #cb92c9; }
+.bookmark-folder>summary:hover { color: white; }
+.bookmark-list, .bookmark-profile li { list-style: none; }
+.bookmark-folder li, .bookmark-profile>li { margin: 6px 0 6px 16px; }
+.bookmark-url { color: #b6a6be; font-size: 12px; display: block; overflow-wrap: anywhere; }
+.bookmark-error { color: #f1b9b4; }
+@media (max-width: 450px) {
+  .globe { width: 28px; }
+  nav { gap: 5px 12px; }
+  .bookmark-folder .bookmark-folder { margin-left: 4px; padding-left: 6px; }
+}

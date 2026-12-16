@@ -1,0 +1,13 @@
+/* Preserve McCode's desktop design while fitting the phone viewport. */
+@media(max-width:700px){
+ html,body{width:100%;overflow:hidden}body,main{height:100dvh;min-width:0}
+ header{display:grid;grid-template-columns:auto minmax(0,1fr);padding:12px 16px;gap:10px}
+ header>div:not(.header-right){min-width:0}h1{max-width:100%;font-size:16px}
+ .header-right{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;width:100%;min-width:0}
+ .header-right .profile-row{min-width:0}.header-right select{max-width:190px;width:45vw}
+ #conversation{min-height:0;padding:18px}.welcome{margin-top:12px}.welcome h2{font-size:28px}.welcome p{font-size:14px}
+ .hero-icon{font-size:56px}.suggestions{grid-template-columns:1fr}
+ footer{padding:10px}.composer-bar{flex-wrap:wrap;gap:8px}.composer-bar>div{flex-wrap:wrap;gap:5px}.composer-bar>div:last-child{margin-left:auto}
+ .composer-bar button{padding:8px 10px}#prompt{font-size:16px}.footer-note{font-size:9px}
+ dialog{max-width:96vw;padding:18px}#goalBar{padding:8px 12px;gap:7px}
+}

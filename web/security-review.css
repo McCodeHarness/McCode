@@ -1,0 +1,53 @@
+.security-review-dialog{width:min(1080px,96vw);max-width:1080px;max-height:min(90vh,920px);padding:0;overflow:hidden;border:1px solid #684568;border-radius:18px;background:#17141b;color:var(--text);box-shadow:0 30px 100px #000b}
+.security-review-dialog::backdrop{background:#08070bba;backdrop-filter:blur(5px)}
+.security-review-shell{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;max-height:min(90vh,920px)}
+.security-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px 24px 16px;border-bottom:1px solid #362d3a;background:radial-gradient(ellipse at 10% 0,#432642 0,transparent 55%),linear-gradient(120deg,#211923,#17141b)}
+.security-review-kicker{margin:0 0 5px;color:#d28bcc;font-size:9px;font-weight:750;letter-spacing:1.8px;text-transform:uppercase}
+.security-review-head h2{margin:0;color:#f4edf5;font:600 24px 'Space Grotesk',sans-serif;letter-spacing:-.35px}
+.security-review-intro{max-width:680px;margin:7px 0 0;color:#b6a9b9;font-size:11px;line-height:1.55}
+.security-review-close{flex:none;padding:7px 10px}
+.security-review-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 24px;border-bottom:1px solid #302833;background:#1b171f}
+.security-review-root{flex:1;min-width:180px;color:#c4b5c5;font:10px Consolas,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.security-review-toolbar button{font-size:10px}
+.security-review-toolbar .primary{background:#952c8c;color:#fff}
+.security-review-content{min-height:0;overflow:auto;padding:18px 24px 22px}
+.security-review-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:16px}
+.security-review-stat{padding:12px 13px;border:1px solid #38303d;border-radius:11px;background:linear-gradient(145deg,#211c25,#19161d)}
+.security-review-stat small{display:block;color:#a695aa;font-size:8px;font-weight:750;letter-spacing:1px;text-transform:uppercase}
+.security-review-stat strong{display:block;margin-top:4px;color:#f3eaf3;font:650 21px 'Space Grotesk',sans-serif;font-variant-numeric:tabular-nums}
+.security-review-stat.critical strong{color:#ff9b9b}.security-review-stat.high strong{color:#ffc184}.security-review-stat.medium strong{color:#f0dc84}
+.security-review-state{display:flex;align-items:center;gap:10px;margin:10px 0 16px;padding:12px 14px;border:1px solid #3e3442;border-radius:10px;background:#1d1921;color:#c9bacb;font-size:11px;line-height:1.5}
+.security-review-state::before{width:8px;height:8px;flex:none;border-radius:50%;background:#8e7c90;content:""}
+.security-review-state[data-state="scanning"]::before{background:#f0d36e;box-shadow:0 0 0 4px #f0d36e1b;animation:security-pulse 1.3s ease-in-out infinite}
+.security-review-state[data-state="complete"]::before{background:#7bd39d;box-shadow:0 0 0 4px #7bd39d1b}
+.security-review-state[data-state="error"]::before{background:#f08080;box-shadow:0 0 0 4px #f080801b}
+.security-review-state[data-state="clean"]{border-color:#315943;background:#19251f;color:#c2e6cd}
+.security-review-progress{height:4px;margin:-7px 0 13px;overflow:hidden;border-radius:4px;background:#322837}
+.security-review-progress[hidden]{display:none}
+.security-review-progress i{display:block;width:0;height:100%;border-radius:4px;background:linear-gradient(90deg,#8e3289,#e9a2e6);transition:width .18s ease}
+.security-review-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.security-review-controls input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #48394c;border-radius:7px;background:#17131a;color:#eee4ef;font-size:10px}
+.security-review-filter{padding:6px 9px;font-size:9px}
+.security-review-filter[aria-pressed="true"]{border-color:#986191;background:#352638;color:#f4d8f1}
+.security-review-results{display:grid;gap:8px}
+.security-review-empty{padding:34px 18px;border:1px dashed #49394c;border-radius:12px;color:#ae9eaf;text-align:center;font-size:11px;line-height:1.6}
+.security-finding{overflow:hidden;border:1px solid #3e3442;border-radius:11px;background:linear-gradient(120deg,#211c25,#1a171e)}
+.security-finding[open]{border-color:#59475d}
+.security-finding summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;margin:0;padding:11px 13px;list-style:none;cursor:pointer}
+.security-finding summary::-webkit-details-marker{display:none}
+.security-finding summary::after{color:#ae9bae;content:"＋";font-size:14px}
+.security-finding[open] summary::after{content:"−"}
+.security-severity{padding:4px 6px;border:1px solid #57415c;border-radius:5px;color:#d3abd1;font-size:7px;font-weight:800;letter-spacing:.65px;text-transform:uppercase}
+.security-severity[data-level="critical"]{border-color:#79424b;background:#351d25;color:#ffb4b7}
+.security-severity[data-level="high"]{border-color:#79533c;background:#30231b;color:#ffd1a0}
+.security-severity[data-level="medium"]{border-color:#756637;background:#2d291b;color:#f3e2a0}
+.security-finding-title{min-width:0;color:#eee4ef;font-size:11px;font-weight:650}
+.security-finding-meta{display:block;margin-top:3px;color:#a798a9;font:9px Consolas,monospace;overflow-wrap:anywhere}
+.security-finding-body{padding:0 14px 13px 76px;color:#c2b5c4;font-size:10px;line-height:1.55}
+.security-finding-body p{margin:0 0 7px}
+.security-finding-body .security-fix{color:#d8c8dc}
+.security-evidence{display:block;max-height:150px;margin:8px 0;padding:9px;overflow:auto;border:1px solid #302a35;border-radius:7px;background:#100e13;color:#e3d5e5;font:10px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.security-review-foot{padding:11px 24px;border-top:1px solid #342c38;background:#1b171f;color:#958a98;font-size:9px;line-height:1.5}
+.security-review-foot strong{color:#cdbbd0}
+@keyframes security-pulse{50%{opacity:.5;transform:scale(.78)}}
+@media(max-width:700px){.security-review-dialog{width:100vw;max-width:100vw;max-height:96dvh;border-radius:14px}.security-review-shell{max-height:96dvh}.security-review-head{padding:17px}.security-review-toolbar{padding:10px 14px}.security-review-content{padding:14px}.security-review-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.security-review-stat{padding:9px}.security-review-stat strong{font-size:18px}.security-review-foot{padding:10px 14px}.security-finding-body{padding-left:13px}.security-review-controls{gap:5px}}

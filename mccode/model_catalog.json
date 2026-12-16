@@ -1,0 +1,704 @@
+{
+  "default_profile": "ollama-local-qwen4-q3",
+  "providers": [
+    {
+      "id": "openai",
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "api_key_env": "OPENAI_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 15
+    },
+    {
+      "id": "grok",
+      "name": "xAI Grok",
+      "base_url": "https://api.x.ai/v1",
+      "api_key_env": "GROK_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 15
+    },
+    {
+      "id": "notrack",
+      "name": "No Track",
+      "base_url": "https://api.notrack.ai/v1",
+      "api_key_env": "NOTRACK_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "inception",
+      "name": "Inception Mercury",
+      "base_url": "https://api.inceptionlabs.ai/v1",
+      "api_key_env": "INCEPTION_API_KEY",
+      "request_interval_seconds": 3,
+      "rate_limit_cooldown_seconds": 15
+    },
+    {
+      "id": "freellmapi",
+      "name": "FreeLLMAPI",
+      "base_url": "http://127.0.0.1:31415/v1",
+      "api_key_env": "FREELLMAPI_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 5,
+      "rate_limit_scope": "model"
+    },
+    {
+      "id": "nvidia",
+      "name": "NVIDIA NIM",
+      "base_url": "https://integrate.api.nvidia.com/v1",
+      "api_key_env": "NVIDIA_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "kilo",
+      "name": "Kilo Gateway",
+      "base_url": "https://api.kilo.ai/api/gateway",
+      "api_key_env": "KILO_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+      "api_key_env": "GEMINI_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "zai",
+      "name": "Z.ai",
+      "base_url": "https://api.z.ai/api/paas/v4",
+      "api_key_env": "ZAI_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "cloudflare",
+      "name": "Cloudflare Workers AI",
+      "base_url": "https://api.cloudflare.com/client/v4/accounts/YOUR_ACCOUNT_ID/ai/v1",
+      "api_key_env": "CLOUDFLARE_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "groq",
+      "name": "Groq",
+      "base_url": "https://api.groq.com/openai/v1",
+      "api_key_env": "GROQ_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral",
+      "base_url": "https://api.mistral.ai/v1",
+      "api_key_env": "MISTRAL_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "cohere",
+      "name": "Cohere",
+      "base_url": "https://api.cohere.com/compatibility/v1",
+      "api_key_env": "COHERE_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "sambanova",
+      "name": "SambaNova",
+      "base_url": "https://api.sambanova.ai/v1",
+      "api_key_env": "SAMBANOVA_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "dashscope",
+      "name": "Alibaba DashScope",
+      "base_url": "https://your-workspace.invalid/compatible-mode/v1",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "base_url": "https://router.huggingface.co/v1",
+      "api_key_env": "HUGGINGFACE_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "ovh",
+      "name": "OVHcloud AI (keyless)",
+      "base_url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+      "api_key_env": "OVH_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "llm7",
+      "name": "LLM7",
+      "base_url": "https://api.llm7.io/v1",
+      "api_key_env": "LLM7_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "requesty",
+      "name": "Requesty",
+      "base_url": "https://router.requesty.ai/v1",
+      "api_key_env": "REQUESTY_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "dreamprompting",
+      "name": "DreamPrompting",
+      "base_url": "https://dreamprompting.com/api/v1",
+      "api_key_env": "DREAMPROMPTING_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "aionlabs",
+      "name": "Aion Labs",
+      "base_url": "https://api.aionlabs.ai/v1",
+      "api_key_env": "AIONLABS_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama Cloud",
+      "base_url": "https://ollama.com/v1",
+      "api_key_env": "OLLAMA_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "novita",
+      "name": "Novita AI",
+      "base_url": "https://api.novita.ai/openai/v1",
+      "api_key_env": "NOVITA_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "runpod-qwen",
+      "name": "RunPod Qwen3-VL obliterated vision",
+      "base_url": "https://your-pod.invalid/v1",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60,
+      "runpod_managed": true
+    },
+    {
+      "id": "jev",
+      "name": "TypeSafe JEV",
+      "base_url": "https://api.typesafe.ai/v1",
+      "api_key_env": "JEV_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "lyber",
+      "name": "Lyber",
+      "base_url": "https://api.lyber.ai/v1",
+      "api_key_env": "LYBER_API_KEY",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "colab",
+      "name": "Colab GPU (Ollama)",
+      "base_url": "http://127.0.0.1:5123/colab/v1",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "ollama-local",
+      "name": "Ollama Local",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "request_interval_seconds": 0,
+      "rate_limit_cooldown_seconds": 60
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic",
+      "base_url": "https://api.anthropic.com/v1",
+      "api_key_env": "ANTHROPIC_API_KEY"
+    }
+  ],
+  "profiles": [
+    {
+      "id": "openai-chat-latest",
+      "name": "OpenAI chat-latest",
+      "provider": "openai",
+      "model": "chat-latest",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-56-sol",
+      "name": "OpenAI GPT-5.6 Sol",
+      "provider": "openai",
+      "model": "gpt-5.6-sol",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-61-sol",
+      "name": "OpenAI GPT-6.1 Sol",
+      "provider": "openai",
+      "model": "gpt-6.1-sol",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-6-astra",
+      "name": "OpenAI GPT-6 Astra",
+      "provider": "openai",
+      "model": "gpt-6-astra",
+      "max_tokens": 16384
+    },
+    {
+      "id": "grok-3",
+      "name": "Grok 3",
+      "provider": "grok",
+      "model": "grok-3",
+      "max_tokens": 16384
+    },
+    {
+      "id": "grok-4",
+      "name": "Grok 4",
+      "provider": "grok",
+      "model": "grok-4",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-53-codex",
+      "name": "OpenAI GPT-5.3 Codex",
+      "provider": "openai",
+      "model": "gpt-5.3-codex",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-6-luna",
+      "name": "OpenAI GPT-6 Luna",
+      "provider": "openai",
+      "model": "gpt-6-luna",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-61-terra",
+      "name": "OpenAI GPT-6.1 Terra",
+      "provider": "openai",
+      "model": "gpt-6.1-terra",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-62-sol",
+      "name": "OpenAI GPT-6.2 Sol",
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-62-astra",
+      "name": "OpenAI GPT-6.2 Astra",
+      "provider": "openai",
+      "model": "gpt-6.2-astra",
+      "max_tokens": 16384
+    },
+    {
+      "id": "openai-gpt-5",
+      "name": "OpenAI GPT-5",
+      "provider": "openai",
+      "model": "gpt-5",
+      "max_tokens": 16384
+    },
+    {
+      "id": "notrack-main",
+      "name": "No Track · Main",
+      "provider": "notrack",
+      "model": "notrack-uncensored",
+      "max_tokens": 16384,
+      "context_tokens": 100000
+    },
+    {
+      "id": "mercury-3",
+      "name": "Inception Mercury 3",
+      "provider": "inception",
+      "model": "mercury-3",
+      "max_tokens": 131072,
+      "context_tokens": 1000000
+    },
+    {
+      "id": "freellmapi-auto",
+      "name": "FreeLLMAPI · Auto Router",
+      "provider": "freellmapi",
+      "model": "auto:mccode",
+      "max_tokens": 16384
+    },
+    {
+      "id": "nvidia-nemotron-ultra",
+      "name": "NVIDIA · Nemotron 3 Ultra 550B",
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "nvidia-glm-flash",
+      "name": "NVIDIA · GLM 5.3 Flash",
+      "provider": "nvidia",
+      "model": "z-ai/glm-5.3-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "kilo-free",
+      "name": "Kilo · Auto Free",
+      "provider": "kilo",
+      "model": "kilo-auto/free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "kilo-nemotron",
+      "name": "Kilo · Nemotron Ultra Free",
+      "provider": "kilo",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "kilo-laguna",
+      "name": "Kilo · Laguna S Free",
+      "provider": "kilo",
+      "model": "poolside/laguna-s-2.1:free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "gemini-flash",
+      "name": "Gemini · 3.8 Flash",
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "gemini-pro",
+      "name": "Gemini · 2.5 Pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "max_tokens": 16384
+    },
+    {
+      "id": "zai-glm47-flash",
+      "name": "Z.ai · GLM 4.7 Flash",
+      "provider": "zai",
+      "model": "glm-4.7-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "zai-glm45-flash",
+      "name": "Z.ai · GLM 4.5 Flash",
+      "provider": "zai",
+      "model": "glm-4.5-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "cf-glm-flash",
+      "name": "Cloudflare · GLM 4.7 Flash",
+      "provider": "cloudflare",
+      "model": "@cf/zai-org/glm-4.7-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "cf-qwen",
+      "name": "Cloudflare · Qwen 3.8 27B",
+      "provider": "cloudflare",
+      "model": "@cf/qwen/qwen3.8-27b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "groq-gptoss120",
+      "name": "Groq · GPT-OSS 120B",
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "groq-qwen",
+      "name": "Groq · Qwen 3.8 27B",
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "mistral-devstral",
+      "name": "Mistral · Devstral",
+      "provider": "mistral",
+      "model": "devstral-latest",
+      "max_tokens": 16384
+    },
+    {
+      "id": "or-free",
+      "name": "OpenRouter · Free Router",
+      "provider": "openrouter",
+      "model": "openrouter/free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "or-laguna",
+      "name": "OpenRouter · Laguna S 2.1",
+      "provider": "openrouter",
+      "model": "poolside/laguna-s-2.1:free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "or-nemotron",
+      "name": "OpenRouter · Nemotron Ultra",
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "max_tokens": 16384
+    },
+    {
+      "id": "cohere-northcode",
+      "name": "Cohere · North Mini Code",
+      "provider": "cohere",
+      "model": "north-mini-code-1-0",
+      "max_tokens": 16384
+    },
+    {
+      "id": "sn-deepseek",
+      "name": "SambaNova · DeepSeek V3.2",
+      "provider": "sambanova",
+      "model": "DeepSeek-V3.2",
+      "max_tokens": 16384
+    },
+    {
+      "id": "sn-gptoss",
+      "name": "SambaNova · GPT-OSS 120B",
+      "provider": "sambanova",
+      "model": "gpt-oss-120b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "dashscope-qwen-max",
+      "name": "DashScope · Qwen 3.8 Max",
+      "provider": "dashscope",
+      "model": "qwen3.8-max",
+      "max_tokens": 16384
+    },
+    {
+      "id": "hf-qwen-coder",
+      "name": "HF · Qwen3 Coder 30B",
+      "provider": "huggingface",
+      "model": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
+      "max_tokens": 16384
+    },
+    {
+      "id": "ovh-qwen38",
+      "name": "OVH · Qwen3.8 27B",
+      "provider": "ovh",
+      "model": "Qwen3.8-27B",
+      "max_tokens": 16384
+    },
+    {
+      "id": "ovh-gptoss",
+      "name": "OVH · GPT-OSS 120B",
+      "provider": "ovh",
+      "model": "gpt-oss-120b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "ovh-qwen397",
+      "name": "OVH · Qwen3.5 397B",
+      "provider": "ovh",
+      "model": "Qwen3.5-397B-A17B",
+      "max_tokens": 16384
+    },
+    {
+      "id": "llm7-codestral",
+      "name": "LLM7 · Codestral",
+      "provider": "llm7",
+      "model": "codestral-latest",
+      "max_tokens": 16384
+    },
+    {
+      "id": "llm7-glm",
+      "name": "LLM7 · GLM 5.3 Flash",
+      "provider": "llm7",
+      "model": "GLM-5.3-Flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "requesty-ling",
+      "name": "Requesty · Ling 3.1 Flash",
+      "provider": "requesty",
+      "model": "novita/ling-3.1-flash",
+      "max_tokens": 8192
+    },
+    {
+      "id": "requesty-nemotron",
+      "name": "Requesty · Nemotron Ultra",
+      "provider": "requesty",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "dp-auto",
+      "name": "DreamPrompting · Auto",
+      "provider": "dreamprompting",
+      "model": "auto",
+      "max_tokens": 8192
+    },
+    {
+      "id": "dp-codestral",
+      "name": "DreamPrompting · Codestral",
+      "provider": "dreamprompting",
+      "model": "codestral/codestral-latest",
+      "max_tokens": 8192
+    },
+    {
+      "id": "dp-mistral-large",
+      "name": "DreamPrompting · Mistral Large",
+      "provider": "dreamprompting",
+      "model": "mistral/mistral-large-latest",
+      "max_tokens": 8192
+    },
+    {
+      "id": "dp-gemini-flash",
+      "name": "DreamPrompting · Gemini 2.5 Flash",
+      "provider": "dreamprompting",
+      "model": "google/gemini-2.5-flash",
+      "max_tokens": 8192
+    },
+    {
+      "id": "dp-nemotron-super",
+      "name": "DreamPrompting · Nemotron Super 120B",
+      "provider": "dreamprompting",
+      "model": "nvidia/nvidia/nemotron-3-super-120b-a12b",
+      "max_tokens": 8192
+    },
+    {
+      "id": "aion-main",
+      "name": "Aion · 3.5",
+      "provider": "aionlabs",
+      "model": "aion-labs/aion-3.5",
+      "max_tokens": 16384
+    },
+    {
+      "id": "aion-mini",
+      "name": "Aion · 3.5 Mini",
+      "provider": "aionlabs",
+      "model": "aion-labs/aion-3.5-mini",
+      "max_tokens": 8192
+    },
+    {
+      "id": "ollama-gptoss120",
+      "name": "Ollama · GPT-OSS 120B",
+      "provider": "ollama",
+      "model": "gpt-oss:120b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "ollama-gemma4",
+      "name": "Ollama · Gemma 4 31B",
+      "provider": "ollama",
+      "model": "gemma4:31b",
+      "max_tokens": 8192
+    },
+    {
+      "id": "ollama-nemotron-nano",
+      "name": "Ollama · Nemotron Nano 30B",
+      "provider": "ollama",
+      "model": "nemotron-3-nano:30b",
+      "max_tokens": 8192
+    },
+    {
+      "id": "novita-ling",
+      "name": "Novita · Ling 3.1 Flash",
+      "provider": "novita",
+      "model": "inclusionai/ling-3.1-flash",
+      "max_tokens": 16384
+    },
+    {
+      "id": "freellmapi-mercury",
+      "name": "freellmapi-mercury",
+      "provider": "freellmapi",
+      "model": "mercury-3",
+      "max_tokens": 16384
+    },
+    {
+      "id": "freellmapi-nemotron",
+      "name": "freellmapi-nemotron",
+      "provider": "freellmapi",
+      "model": "nvidianemotron-3-ultra-550b-a55b",
+      "max_tokens": 16384
+    },
+    {
+      "id": "runpod-qwen",
+      "name": "RunPod Qwen 3 VL obliterated vision",
+      "provider": "runpod-qwen",
+      "model": "prithivMLmods/Qwen3-VL-30B-A3B-Instruct-abliterated-v1",
+      "max_tokens": 8192,
+      "context_tokens": 131072
+    },
+    {
+      "id": "jev",
+      "name": "JEV · TypeSafe System One",
+      "provider": "jev",
+      "model": "jev-latest",
+      "max_tokens": 512,
+      "context_tokens": 64000
+    },
+    {
+      "id": "lyber-ergo-abliterated",
+      "name": "Lyber Ergo Abliterated",
+      "provider": "lyber",
+      "model": "ergo-abliterated",
+      "max_tokens": 16384,
+      "supports_images": false,
+      "context_tokens": 1048576
+    },
+    {
+      "id": "colab-qwen3",
+      "name": "Colab · Qwen3 8B (GPU)",
+      "provider": "colab",
+      "model": "qwen3:8b",
+      "max_tokens": 8192
+    },
+    {
+      "id": "ollama-local-qwen4-q3",
+      "name": "Qwen4 35B A3B - Local Ollama (3-bit)",
+      "provider": "ollama-local",
+      "model": "sc117-qwen4-35b-a3b:ud-q3-k-xl",
+      "max_tokens": 1024,
+      "context_tokens": 16384,
+      "extra": {
+        "reasoning_effort": "none"
+      }
+    },
+    {
+      "id": "anthropic-claude-sonnet-4-6",
+      "name": "Anthropic · Claude Sonnet 4.6",
+      "provider": "anthropic",
+      "model": "claude-sonnet-4-6",
+      "supports_images": true,
+      "max_tokens": 8192
+    },
+    {
+      "id": "anthropic-claude-opus-4-6",
+      "name": "Anthropic · Claude Opus 4.6",
+      "provider": "anthropic",
+      "model": "claude-opus-4-6",
+      "supports_images": true,
+      "max_tokens": 8192
+    }
+  ]
+}

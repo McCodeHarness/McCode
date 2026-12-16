@@ -1,0 +1,88 @@
+/* The right column owns its collapse control and remains the same panel in
+   both states. The narrow state is a 42px strip in the right column itself. */
+body.activity-collapsed {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 42px;
+}
+body.activity-collapsed.sidebar-collapsed {
+  grid-template-columns: 0 minmax(0, 1fr) 42px;
+}
+body.activity-collapsed main {
+  grid-column: 2;
+  grid-row: 1;
+}
+body.activity-collapsed #activity {
+  display: flex;
+  visibility: visible;
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 10px 5px;
+  border-left: 1px solid var(--line);
+}
+body.activity-collapsed #activity .activity-head {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0;
+  font-size: 0;
+}
+body.activity-collapsed #activity .activity-head > span,
+body.activity-collapsed #activity > #changeSummary,
+body.activity-collapsed #activity > #events,
+body.activity-collapsed #activity > .activity-empty,
+body.activity-collapsed #activity > #activityTop {
+  display: none;
+}
+body.activity-collapsed #activityCollapse {
+  width: 30px;
+  height: 34px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 15px;
+}
+#activityExpand,
+body.activity-collapsed #activityExpand {
+  display: none !important;
+}
+
+/* On narrower screens the open column is an overlay; when collapsed, its own
+   42px edge control stays docked to the right side of that same column. */
+@media (max-width: 1200px) {
+  body.activity-collapsed {
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 42px;
+  }
+  body.activity-collapsed.sidebar-collapsed {
+    grid-template-columns: 0 minmax(0, 1fr) 42px;
+  }
+  body.activity-collapsed #activity {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 40;
+    width: 42px;
+    height: 100dvh;
+    box-shadow: none;
+  }
+}
+
+/* The standalone Changes/Chats view uses the same in-column control. */
+.right-rail-mode body #activity > .activity-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0 12px;
+}
+.right-rail-mode body.activity-collapsed #activity {
+  width: 42px;
+  padding: 10px 5px;
+}
+.right-rail-mode body.activity-collapsed #activity .activity-head {
+  align-items: center;
+  padding: 0;
+}

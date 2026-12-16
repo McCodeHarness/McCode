@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cybersecurity · McCode²</title>
+  <link rel="stylesheet" href="/static/cybersecurity.css">
+<link rel="stylesheet" href="/static/panel-theme.css"></head>
+<body>
+  <main class="shell">
+    <header><div><p class="eyebrow">AUTHORIZED SECURITY TESTING</p><h1>Cybersecurity</h1><p class="intro">Check a website or server you own, or have explicit permission to assess.</p></div><span class="badge">No automatic scans</span></header>
+    <section class="card scope"><h2>Scope and method</h2><p>The built-in check requests only the supplied site’s homepage once and reviews its HTTPS certificate, security headers, and cookie flags. Optional port checks only attempt TCP connections. It does not crawl, log in, submit forms, or send attack payloads.</p><div class="tools" id="tools">Checking locally installed tools…</div></section>
+    <section class="card"><form id="scan"><label for="target">Website or server URL</label><input id="target" name="target" type="url" placeholder="https://example.com" required autocomplete="url"><label class="confirm"><input id="authorized" type="checkbox" required><span>I own this target or have permission to test it.</span></label><label class="confirm secondary"><input id="checkPorts" type="checkbox"><span>Also check common TCP ports (connection-only; no service data sent).</span></label><button id="start" type="submit">Run baseline check</button><p class="note">Private, loopback, link-local, and reserved IP ranges are blocked.</p></form></section>
+    <section class="card report" id="report" hidden><div class="reporthead"><h2>Assessment results</h2><button id="export" type="button" class="quiet">Download JSON</button></div><div id="summary"></div><div id="results"></div><details><summary>Target, scope, and connection details</summary><pre id="details"></pre></details></section>
+  </main>
+  <script src="/static/cybersecurity.js"></script>
+</body>
+</html>

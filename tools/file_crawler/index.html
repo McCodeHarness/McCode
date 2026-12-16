@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>McCode File Scout</title>
+<style>
+:root{color-scheme:dark;font-family:Segoe UI,Arial,sans-serif;color:#eee7ed;background:#160f15}*{box-sizing:border-box}body{margin:0}header{padding:28px 36px 22px;border-bottom:1px solid #392737;display:flex;align-items:center;gap:18px}header .icon{width:44px;height:44px;border-radius:13px;background:#edb4e6;color:#31162e;display:grid;place-items:center;font-size:27px}h1{font-size:24px;margin:0;font-weight:600;letter-spacing:-.6px}header p{margin:5px 0 0;color:#b08bac;font-size:13px}.badge{margin-left:auto;font-size:11px;letter-spacing:1.4px;color:#e1bfdd;border:1px solid #583c55;border-radius:30px;padding:9px 14px}.layout{display:grid;grid-template-columns:365px minmax(0,1fr);gap:24px;padding:25px 32px}.panel{background:#211720;border:1px solid #3d2a3b;border-radius:13px;padding:20px}h2{font-size:16px;margin:0 0 16px;font-weight:600}h3{font-size:13px;color:#d2bacf;margin:23px 0 14px}label{display:block;font-size:12px;color:#c9b0c6;margin-top:15px;margin-bottom:7px}input,textarea,select{width:100%;border:1px solid #50364d;background:#181017;border-radius:7px;padding:10px 11px;color:#eee3ed;font:13px Segoe UI,Arial,sans-serif;outline:none}input:focus,textarea:focus,select:focus{border-color:#e7ade0}textarea{resize:vertical;min-height:70px}.help{font-size:11px;line-height:1.55;color:#ac85a7;margin:7px 0}.dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:flex;gap:9px;margin-top:19px}button,.linkbutton{border:1px solid #60415c;background:#382436;color:#ebdce9;border-radius:7px;padding:10px 15px;font:600 12px Segoe UI;cursor:pointer;text-decoration:none}button.primary{background:#edb4e6;color:#31162e;border-color:#edb4e6;flex:1}button:disabled{opacity:.4;cursor:default}.small{font-size:11px;padding:8px 10px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.metric{background:#211720;border:1px solid #3d2a3b;border-radius:10px;padding:15px}.metric span{display:block;color:#b08cac;font-size:11px;margin-bottom:8px}.metric b{font-size:22px;font-weight:500}.metric .text{font-size:13px;line-height:1.5}.tablehead{display:flex;align-items:center;gap:12px;margin-bottom:15px}.tablehead h2{margin:0;flex:1}.scroll{overflow:auto;max-height:65vh}table{border-collapse:collapse;width:100%;font-size:12px;text-align:left}th{color:#b999b6;font-weight:500;white-space:nowrap;padding:12px 10px;background:#211720;position:sticky;top:0;border-bottom:1px solid #4d354a}td{padding:14px 10px;border-bottom:1px solid #3a2838;vertical-align:top;max-width:300px;overflow-wrap:anywhere}td a{color:#edb4e6;text-decoration:none}td a:hover{text-decoration:underline}.empty{padding:56px 20px;text-align:center;color:#b18cad;font-size:13px;line-height:1.7}.dot{display:inline-block;width:7px;height:7px;background:#b794b3;border-radius:50%;margin-right:8px}.running .dot{background:#e397da;box-shadow:0 0 10px #a6e39777}.statusline{font-size:12px;line-height:1.6;color:#c5abc2;margin-bottom:17px;min-height:20px}.error{color:#f0c48e}.log{font:11px/1.7 Consolas,monospace;color:#af89aa;white-space:pre-wrap;max-height:180px;overflow:auto}.foot{margin-top:14px;font-size:11px;color:#a2779d}.split{display:flex;align-items:center;justify-content:space-between}.muted{color:#ac85a7;font-size:11px}details>summary{cursor:pointer;color:#d2b5cf;font-size:13px;margin-top:18px}#notification{padding:10px 0;font-size:12px;color:#e9bc87;min-height:20px}.setting-note{border-left:2px solid #9a6a94;padding-left:10px}
+@media(max-width:1100px){.layout{grid-template-columns:300px minmax(0,1fr);padding:20px}.metrics{grid-template-columns:repeat(2,1fr)}}@media(max-width:760px){header{padding:22px}.badge{display:none}.layout{grid-template-columns:1fr}.scroll{max-height:55vh}}
+/* File Scout shares the compact palette used in the desktop browser. */
+:root {
+  --line:#43334b; --surface:#221a28; --accent:#e4a6de;
+  color:#f4eef7; background:#17111c; font-variant-numeric:tabular-nums;
+  scrollbar-color:#664d6e #17111c;
+}
+header { background:#1e1724; border-color:var(--line); }
+header .icon { background:#38263e; color:var(--accent); border:1px solid #57405e; }
+header p, .help, .muted, .log, .foot, .empty { color:#bfaec7; }
+.badge { color:#d5c6dd; border-color:#53415b; font-size:10px; letter-spacing:.09em; }
+.panel, .metric { border-color:var(--line); border-radius:10px; background:var(--surface); }
+.layout { align-items:start; }
+.panel h2 { letter-spacing:-.025em; font-size:17px; }
+h3, label, .statusline { color:#e3d3e8; }
+label { font-weight:500; }
+.help, .log, .foot { font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+a, td a { color:var(--accent); text-underline-offset:3px; }
+a:hover, details>summary:hover { color:white; }
+input, textarea, select {
+  background:#150f19; border-color:#503e59; color:#f5edf7; min-width:0;
+  padding:9px 10px; accent-color:#bd73ba;
+}
+input::placeholder, textarea::placeholder { color:#ab99b4; }
+input:focus, textarea:focus, select:focus { border-color:#c68bc7; box-shadow:0 0 0 3px #d599d51a; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+button, .linkbutton {
+  color:#f6ecf7; background:#31253a; border-color:#54415f; font-size:13px;
+  text-align:center; border-radius:6px;
+}
+.small { font-size:12px; }
+button:enabled:hover, .linkbutton:hover { background:#43334c; border-color:#8c6899; }
+button.primary { background:#8a317f; border-color:#b755aa; color:white; }
+button.primary:enabled:hover { background:#a33f99; border-color:#dc89d1; }
+button:disabled { opacity:.58; }
+.actions, .tablehead { flex-wrap:wrap; }
+.actions { align-items:stretch; }
+.dates { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.dates input { padding-inline:5px; }
+.metric { min-width:0; overflow-wrap:anywhere; }
+.metric span { font-size:11px; letter-spacing:.055em; color:#cabbcf; }
+.metric b { font-size:24px; font-weight:600; letter-spacing:-.025em; }
+.metric .text { display:block; font-size:13px; font-weight:500; letter-spacing:0; }
+th { background:#2c2134; color:#dbc9e0; border-color:#493450; }
+td { border-color:#3c2e44; }
+tbody tr:hover { background:#2a2031; }
+.dot { background:#bbabbe; }
+.running .dot { background:#88d9b4; box-shadow:0 0 0 3px #88d9b41c; }
+.statusline.error { color:#f6c897; }
+details>summary { color:#e2cde6; }
+details>summary::marker { color:#d294cf; }
+aside details { border-block:1px solid var(--line); margin:14px 0; padding:11px 0; }
+aside details>summary { margin:0; }
+.setting-note { border-color:#90608c; padding-block:2px; }
+#archive[open] { border-color:#705076; }
+#archive:not([open]):hover { background:#2b2031; }
+@media(max-width:1100px) {
+  .layout { gap:16px; }
+  .panel { padding:16px; }
+  header { padding:18px 20px; gap:12px; }
+  header h1 { font-size:21px; }
+}
+@media(max-width:760px) {
+  header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; }
+  header p { font-size:12px; }
+  header .icon { width:36px; height:36px; border-radius:9px; }
+  .layout { grid-template-columns:minmax(0,1fr); }
+}
+@media(max-width:480px) {
+  header { grid-template-columns:minmax(0,1fr) auto; }
+  header .icon { display:none; }
+  .layout, header { padding:12px; }
+  .panel, .metric { padding:12px; }
+  .metrics { gap:8px; }
+  .tablehead h2 { flex-basis:100%; }
+}
+@media(max-width:365px) { .dates,.metrics { grid-template-columns:minmax(0,1fr); } }
+</style></head><body>
+<header><div class="icon">⌕</div><div><h1>McCode File Scout <span id="botLabel"></span></h1><p>Archive public pages locally or track file discoveries over time.</p></div><a class="linkbutton small" href="/new" target="_blank" rel="noopener">New crawler</a><div class="badge">LOCAL ON YOUR PC</div></header>
+<style>
+#archive{margin:20px 32px 0}#archive summary{font-size:16px;font-weight:600;margin:0}
+#archiveGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 110px;gap:12px}
+#archiveMedia{width:auto;vertical-align:middle;accent-color:#bd54b4}
+#archive .actions{margin-top:10px}#archiveStatus{margin:12px 0 0;overflow-wrap:anywhere}
+#archivePath{overflow-wrap:anywhere;user-select:all}#archive summary span{float:right}
+.layout>*{min-width:0}#dorkPreview{overflow-wrap:anywhere}
+@media(max-width:1100px){#archive{margin:16px 20px 0}}
+@media(max-width:480px){#archive{margin:12px 12px 0}#archive summary span{float:none;display:block}}
+@media(max-width:850px){#archiveGrid{grid-template-columns:1fr;gap:0}header,.tablehead,.actions{flex-wrap:wrap}}
+</style>
+<details class="panel" id="archive">
+<summary>Website archive <span class="muted" id="archiveBadge">Local files</span></summary>
+<p class="help">Start at the final homepage URL. File Scout follows public links on that origin, respects robots.txt and saves readable text, headings, descriptions and a link index. It skips scripts, sign-ins and forms. Only numeric pagination and ID parameters are retained.</p>
+<form id="archiveForm">
+<div id="archiveGrid">
+<div><label for="archiveUrl">Homepage</label><input type="url" id="archiveUrl" required placeholder="https://example.com/"></div>
+<div><label for="archiveFolder">Save in a new subfolder of</label><input id="archiveFolder" required placeholder="C:\Archives"></div>
+<div><label for="archiveLimit">URL limit</label><input type="number" id="archiveLimit" required min="1" max="5000" value="500"></div>
+</div>
+<label><input id="archiveMedia" type="checkbox" checked> Include linked PDFs and images from this site</label>
+<p class="help">Up to 8 MiB per file. Stops after reaching 500 MiB or the URL limit. The archive runs independently of file searches and Google Sheets.</p>
+<div class="actions"><button id="archiveStart" class="primary">Start archive</button><button id="archiveStop" type="button" disabled>Stop</button><button type="button" id="archiveSearch">Search site on Google</button></div>
+</form>
+<div id="archiveStatus" class="statusline" role="status"></div><code id="archivePath" class="muted"></code>
+</details>
+<div class="layout"><aside class="panel"><h2>Build your search</h2>
+<label for="terms">Search terms / dork queries · optional, one per line</label><textarea id="terms" placeholder="Leave blank to search by file type alone"></textarea>
+<details><summary>Google site search &amp; dork builder</summary><p class="help">Build an editable Google-style query, then adjust it in Search terms before saving or crawling. <a href="./api/dork-reference" target="_blank" rel="noopener noreferrer">Dork reference ↗</a></p><label for="dork_site">Site / domain</label><input id="dork_site" placeholder="example.com"><label for="dork_exact">Exact phrase</label><input id="dork_exact" placeholder="annual report"><label for="dork_title">Title contains</label><input id="dork_title" placeholder="download"><label for="dork_url">URL contains</label><input id="dork_url" placeholder="archive"><label for="dork_exclude">Exclude words</label><input id="dork_exclude" placeholder="draft internal"><label for="dork_filetype">Filetype · optional</label><input id="dork_filetype" placeholder="pdf"><div class="dates"><div><label for="searchAfter">After</label><input id="searchAfter" type="date"></div><div><label for="searchBefore">Before</label><input id="searchBefore" type="date"></div></div><p class="help">Preview: <code id="dorkPreview">Add builder fields to preview a query.</code></p><div class="actions"><button type="button" class="small" id="buildDork">Add query to terms</button><a class="linkbutton small" id="searchGoogle" hidden target="_blank" rel="noopener noreferrer">Open Google ↗</a><button class="small" id="clearQuery">Clear</button></div><div class="actions"><button type="button" class="small" data-dork-preset="site:drive.google.com &quot;iso&quot;">Public Drive ISO</button><button type="button" class="small" data-dork-preset="site:example.com filetype:pdf">Public PDFs</button></div><p class="help">Raw operators are allowed: <code>site:</code>, <code>filetype:</code>, <code>intitle:</code>, <code>inurl:</code>, <code>before:</code>, <code>after:</code>, <code>OR</code>, and exclusions. Google handles these best; the current provider still matters, and date filters remain strict.</p></details>
+<label for="file_name">File name · optional</label><input id="file_name" placeholder="report-*.pdf"><p class="help">Case-insensitive filename substring. Use <code>*</code> for any characters or <code>?</code> for one character.</p>
+<label for="extensions">File types · optional</label><input id="extensions" placeholder="pdf, iso, zip, csv"><p class="help">Separate extensions with commas or spaces. Files are identified from links, filenames and metadata.</p>
+<label for="web_text">Web page text · optional</label><textarea id="web_text" placeholder="Text to find in a page's raw HTML"></textarea><p class="help">Case-insensitive literal text match in raw HTML, including source comments and scripts.</p>
+<p class="help setting-note">Leave an optional filter blank to skip it. When multiple filters are filled, every filled filter must match. Web-text-only matches include matching page URLs; file fields, when set, constrain file results.</p>
+<div class="dates"><div><label for="start_date">Start date</label><input id="start_date" type="date" required></div><div><label for="end_date">Stop date</label><input id="end_date" type="date" required></div></div><p class="help setting-note" id="dateNote">Matching dates mean a rolling last 24 hours.</p>
+<label for="date_policy">Which dates qualify?</label><select id="date_policy"><option value="upload_only">Explicit upload / creation dates only</option><option value="published_or_modified">Also include publication / modified dates</option></select><p class="help">Unknown dates are excluded. Alternative date types are labeled; the discovery time is never presented as the upload time.</p>
+<label for="search_provider">Web search</label><select id="search_provider"><option value="duckduckgo">DuckDuckGo · no API key</option><option value="bing">Bing RSS · no API key</option><option value="brave">Brave Search API</option><option value="google_serper">Google · Serper API</option></select>
+<div id="braveField" hidden><label for="brave_api_key">Brave Search API key</label><input id="brave_api_key" type="password" autocomplete="off" placeholder="Stored encrypted on this PC"></div>
+<div id="googleField" hidden><label for="google_search_api_key">Serper API key</label><input id="google_search_api_key" type="password" autocomplete="off" placeholder="Stored encrypted on this PC"><p class="help">Uses <a href="https://serper.dev/" target="_blank" rel="noopener noreferrer">Serper</a>, a third-party Google-results API. Create a free account there to get an API key.</p></div>
+<details><summary>Sources and crawl controls</summary><label for="seeds">Starting URLs · optional, one per line</label><textarea id="seeds" placeholder="https://example.com/downloads/"></textarea><label for="repeat_seconds">Repeat search every · seconds</label><input id="repeat_seconds" type="number" min="60"><label for="max_pages_per_cycle">Page budget per cycle</label><input id="max_pages_per_cycle" type="number" min="1" max="1000"><label for="concurrency">Concurrent requests</label><input id="concurrency" type="number" min="1" max="4"></details>
+<h3>Live Google Sheet</h3><label for="google_account">Google account for the new sheet</label><input id="google_account" type="email"><button id="connectGoogle" style="margin-top:12px;width:100%">Connect Google &amp; create sheet ↗</button><p class="help">Google opens its consent screen in a new tab. Your Google password is never stored by this crawler.</p><details><summary>Existing API connection / advanced setup</summary><label for="oauth_client_path">Desktop OAuth client JSON</label><input id="oauth_client_path"><label for="spreadsheet_url">Shared spreadsheet URL</label><input id="spreadsheet_url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…"><label for="worksheet">Worksheet</label><input id="worksheet"><label for="credentials_path">Google credential JSON file on this PC</label><input id="credentials_path" placeholder="C:\path\to\authorized-google-account.json"><p class="help">Use an authorized-user OAuth file or a service-account key shared onto the sheet. Results stay local until this is configured.</p>
+</details><div class="actions"><button class="primary" id="start">Start continuous crawl</button><button id="stop" disabled>Stop</button></div><div class="actions"><button class="small" id="save">Save settings</button><a class="linkbutton small" id="sheetLink" href="#" target="_blank" rel="noopener" hidden>Open sheet ↗</a></div><p class="help setting-note">Save replaces the one shared saved profile. The primary crawler loads it; new crawlers start blank. Runs, results, and queues are independent.</p><p class="help">Pending sync: <span id="syncQueued">0</span>. Purging clears pending delivery for the current sheet; local results and existing sheet rows are retained, and cleared results won't requeue.</p><div class="actions"><button class="small" id="purgeSync">Purge pending sync</button></div><div id="notification" role="status"></div>
+</aside><main><div class="metrics"><div class="metric"><span>MATCHES FOUND</span><b id="files">0</b></div><div class="metric"><span>PAGES CHECKED</span><b id="pages">0</b></div><div class="metric"><span>SCAN CYCLES</span><b id="cycles">0</b></div><div class="metric"><span>GOOGLE SHEETS</span><b class="text" id="syncState">Not configured</b><button id="purgeSyncTop" class="small" style="margin-top:10px">Purge pending sync</button></div></div>
+<div class="statusline" id="runState"><span class="dot"></span>Ready. Choose your file types and dates to start.</div>
+<section class="panel"><div class="tablehead"><h2>Discovered matches</h2><button class="small" id="purgeMatches">Purge discovered matches</button><a class="linkbutton small" href="./api/export.csv">Export CSV ↓</a></div><div class="scroll"><table><thead><tr><th>search term</th><th>hosting site URL</th><th>date uploaded</th><th>result</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Your matches will appear here as they are found.<br>Each matching result is saved before synchronization.</div></div><p class="foot">Latest 200 local matches. Purging removes saved matches and their pending sync, keeping existing Google Sheet rows. An active crawl can discover matches again.</p></section>
+<section class="panel" style="margin-top:18px"><h2>Activity</h2><div id="syncDetail" class="help"></div><div class="log" id="log">Waiting for your first scan.</div></section></main></div>
+<script>
+const $=id=>document.getElementById(id),fields=['terms','file_name','extensions','web_text','start_date','end_date','date_policy','seeds','repeat_seconds','concurrency','max_pages_per_cycle','search_provider','spreadsheet_url','worksheet','credentials_path','google_account','oauth_client_path'];let initialized=false,busy=false,instanceId='';
+function form(){let d={};for(const k of fields){let v=$(k).value;if(['terms','seeds'].includes(k))v=v.split('\n').map(x=>x.trim()).filter(Boolean);if(k==='extensions')v=v.split(/[\s,;]+/).map(x=>x.replace(/^\./,'').toLowerCase()).filter(Boolean);if(['repeat_seconds','concurrency','max_pages_per_cycle'].includes(k))v=v===''?'':Number(v);d[k]=v}if($('brave_api_key').value)d.brave_api_key=$('brave_api_key').value;if($('google_search_api_key').value)d.google_search_api_key=$('google_search_api_key').value;return d}
+async function api(path,data){const r=await fetch('api/'+path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-File-Scout':'1'},body:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:JSON.stringify(d.detail||d.error));return d}
+function note(){const start=$('start_date').value,end=$('end_date').value;$('dateNote').textContent=!start&&!end?'No date filter.':start===end?'Matching dates: rolling last 24 hours, recalculated throughout the crawl.':'Different dates: include both calendar days (America/New_York).';$('braveField').hidden=$('search_provider').value!=='brave';$('googleField').hidden=$('search_provider').value!=='google_serper'}
+function dorkQuote(value){const v=value.trim().replace(/^"|"$/g,'');return /\s/.test(v)?'"'+v+'"':v}
+function buildDork(){const q=[];const site=$('dork_site').value.trim();const exact=$('dork_exact').value.trim();const title=$('dork_title').value.trim();const url=$('dork_url').value.trim();const filetype=$('dork_filetype').value.trim();if(site)q.push('site:'+site);if(exact)q.push('"'+exact.replace(/^"|"$/g,'')+'"');if(title)q.push('intitle:'+dorkQuote(title));if(url)q.push('inurl:'+dorkQuote(url));if(filetype)q.push('filetype:'+filetype.replace(/^\./,''));for(const word of $('dork_exclude').value.split(/[,\n]+/).map(x=>x.trim()).filter(Boolean))q.push('-'+dorkQuote(word));if($('searchAfter').value)q.push('after:'+$('searchAfter').value);if($('searchBefore').value)q.push('before:'+$('searchBefore').value);return q.join(' ')}
+function previewDork(){const query=buildDork();$('searchGoogle').hidden=!query;$('searchGoogle').href='https://www.google.com/search?q='+encodeURIComponent(query);$('dorkPreview').textContent=query||'Add builder fields to preview a query.';return query}
+function appendTerm(query){if(!query)return;const terms=$('terms');terms.value=[terms.value.trim(),query].filter(Boolean).join('\n');terms.focus()}
+function link(value,label){const a=document.createElement('a');try{const u=new URL(value);if(!['http:','https:'].includes(u.protocol))throw Error();a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label||value}catch{a.textContent=value||'Unavailable'}return a}
+function render(d){instanceId=d.instance_id||instanceId;$('botLabel').textContent=d.instance_label||'Primary crawler';document.title='File Scout · '+(d.instance_label||'Primary crawler');if(!initialized){for(const k of fields){const value=d.config[k];$(k).value=Array.isArray(value)?value.join(k==='extensions'?', ':'\n'):value??''}initialized=true;note()}if(d.config.spreadsheet_url&&!$('spreadsheet_url').value)$('spreadsheet_url').value=d.config.spreadsheet_url;if(d.config.credentials_path&&!$('credentials_path').value)$('credentials_path').value=d.config.credentials_path;if(d.has_search_key)$('brave_api_key').placeholder='Saved encrypted key is available';if(d.has_google_search_key)$('google_search_api_key').placeholder='Saved encrypted key is available';const s=d.status||{},running=!!s.running;$('start').disabled=running||busy;$('stop').disabled=!running||busy;$('save').disabled=running||busy;$('purgeSync').disabled=busy;$('purgeSyncTop').disabled=busy;$('purgeMatches').disabled=busy;$('files').textContent=s.files_found??d.results.length;$('pages').textContent=s.pages_checked??0;$('cycles').textContent=s.cycles??0;const sync=d.sheets||{};$('syncState').textContent=sync.state||sync.status||'Configured';$('syncQueued').textContent=sync.queued??0;$('syncDetail').textContent=sync.message||sync.last_error||sync.error||'';$('runState').className='statusline'+(running?' running':'');$('runState').replaceChildren();const dot=document.createElement('span');dot.className='dot';$('runState').append(dot,document.createTextNode(running?'Crawling continuously · stop at any time.':'Stopped · saved results are retained.'));if(s.last_error){const t=document.createElement('div');t.className='error';t.textContent=s.last_error;$('runState').append(t)}$('empty').hidden=!!d.results.length;const rows=$('rows');rows.replaceChildren();for(const item of d.results){const tr=document.createElement('tr');for(const k of ['search_term','hosting_site_url','date_uploaded','result_url']){const td=document.createElement('td');if(k==='hosting_site_url')td.append(link(item[k]));else if(k==='result_url')td.append(link(item.result_url||item.file_url||item.hosting_site_url,'Open result ↗'));else td.textContent=item[k]||'Unknown';if(k==='date_uploaded'&&item.date_source){const n=document.createElement('div');n.className='muted';n.textContent=item.date_source;td.append(n)}tr.append(td)}rows.append(tr)}$('log').textContent=(d.events||[]).map(e=>e.time.slice(11,19)+'  '+e.message).join('\n')||'Waiting for your first scan.';const url=d.config.spreadsheet_url||'';if(/^https:\/\/docs\.google\.com\/spreadsheets\//.test(url)){$('sheetLink').hidden=false;$('sheetLink').href=url}else $('sheetLink').hidden=true}
+async function action(path,data){busy=true;$('purgeSync').disabled=true;$('purgeSyncTop').disabled=true;$('purgeMatches').disabled=true;$('notification').textContent='';try{const d=await api(path,data);render(d);$('brave_api_key').value='';$('google_search_api_key').value='';$('notification').textContent=path==='start'?'Continuous scan started.':path==='stop'?'Scan stopped.':path==='settings/save'?'Shared settings profile saved.':path==='results/purge'?`Purged ${d.purged_matches??0} discovered matches and their pending sync. Existing Google Sheet rows retained.`:path==='sheets/purge'?`Cleared ${d.sheets?.purged??0} pending rows. Saved results and existing Google Sheet rows are retained.`:path==='settings/save'?'Shared settings profile saved.':'Settings applied to this bot.'}catch(e){$('notification').textContent=e.message}finally{busy=false;poll()}}
+$('connectGoogle').onclick=async()=>{const popup=window.open('about:blank',`file-scout-google-${instanceId||Date.now()}`);try{await api('settings',form());const r=await api('google/connect',{});if(popup)popup.location=r.authorization_url;else window.location=r.authorization_url;$('notification').textContent='Complete Google authorization to create the sheet.'}catch(e){if(popup)popup.close();$('notification').textContent=e.message}};
+$('buildDork').onclick=()=>appendTerm(previewDork());const builderFields=['dork_site','dork_exact','dork_title','dork_url','dork_exclude','dork_filetype','searchAfter','searchBefore'];for(const id of builderFields)$(id).oninput=previewDork;$('clearQuery').onclick=()=>{for(const id of builderFields)$(id).value='';previewDork()};document.querySelectorAll('[data-dork-preset]').forEach(button=>button.onclick=()=>appendTerm(button.dataset.dorkPreset));
+$('purgeMatches').onclick=()=>action('results/purge',{});$('start').onclick=()=>action('start',form());$('stop').onclick=()=>action('stop',{});$('save').onclick=()=>action('settings/save',form());$('purgeSync').onclick=$('purgeSyncTop').onclick=()=>action('sheets/purge',{});for(const k of ['start_date','end_date','search_provider'])$(k).onchange=note;
+async function poll(){try{render(await api('state'))}catch{$('runState').textContent='Cannot reach the local crawler. Relaunch File Scout.'}}poll();setInterval(poll,2000);
+</script>
+<script>
+(() => {
+  let timer, initialized = false, generation = 0;
+  async function request(action = '', config) {
+    clearTimeout(timer);
+    const id = ++generation;
+    if (action) $('archiveStart').disabled = $('archiveStop').disabled = true;
+    try {
+      const s = await api('archive' + action, config);
+      if (id !== generation) return;
+      if (!initialized) {
+        if (!$('archiveFolder').value) $('archiveFolder').value = s.folder;
+        if (s.url) {
+          $('archiveUrl').value = s.url;
+          $('archiveLimit').value = s.limit;
+          $('archiveMedia').checked = s.media;
+          $('archive').open = true;
+        }
+        initialized = true;
+      }
+      $('archiveStart').disabled = s.running;
+      $('archiveStop').disabled = !s.running;
+      $('archiveBadge').textContent = s.running ? s.saved + ' saved' : s.state;
+      $('archiveStatus').textContent = s.state + (s.output ? ' · ' + s.checked + ' checked · ' +
+        s.saved + ' saved · ' + s.skipped + ' skipped · ' + (s.size / 1048576).toFixed(2) + ' MiB' : '');
+      $('archivePath').textContent = s.output || '';
+      if (s.running) timer = setTimeout(request, 1500);
+    } catch (error) {
+      if (id !== generation) return;
+      $('archiveStatus').textContent = error.message;
+      $('archiveStart').disabled = false;
+      if (!action) timer = setTimeout(request, 5000);
+    }
+  }
+  $('archiveForm').onsubmit = event => {
+    event.preventDefault();
+    request('/start', {url:$('archiveUrl').value, folder:$('archiveFolder').value,
+      media:$('archiveMedia').checked, limit:Number($('archiveLimit').value)});
+  };
+  $('archiveStop').onclick = () => request('/stop', {});
+  $('archiveSearch').onclick = () => {
+    if (!$('archiveUrl').reportValidity()) return;
+    const site = new URL($('archiveUrl').value);
+    if (!['http:','https:'].includes(site.protocol)) {
+      $('archiveStatus').textContent = 'Enter a website starting with https:// or http://';
+      return;
+    }
+    $('dork_site').value = site.hostname;
+    const builder = $('dork_site').closest('details');
+    builder.open = true;
+    previewDork();
+    builder.scrollIntoView({block:'start'});
+    $('dork_exact').focus();
+  };
+  request();
+})();
+</script></body></html>
