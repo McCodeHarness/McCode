@@ -4,6 +4,7 @@ import math
 import mimetypes
 import os
 import subprocess
+import threading
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -52,6 +53,19 @@ def _exe(cfg):
     if not isinstance(value, str) or not value.strip():
         raise ValueError('voicestudio.exe must be the path to VoiceStudio.exe')
     return value
+
+
+_install_lock = threading.Lock()
+
+
+def _ensure_installed(cfg):
+    # A custom path or remote backend belongs to its operator.
+    if _settings(cfg).get('exe') or _base(cfg).rstrip('/') != DEFAULT_URL:
+        return
+    from . import first_use
+    with _install_lock:
+        if not Path(_exe(cfg)).is_file():
+            first_use.install('VoiceStudio')
 
 
 def launch_app(cfg):
@@ -113,6 +127,9 @@ async def start(cfg):
         if await healthy(url):
             return {'running': True, 'url': url, 'message': 'Already running'}
         # Process creation itself can be slow on Windows; keep it off the async loop.
+        if _base(cfg).rstrip('/') != DEFAULT_URL and not _settings(cfg).get('exe'):
+            return {'running': False, 'error': 'Configured VoiceStudio service is offline. Check voicestudio.url.'}
+        await asyncio.to_thread(_ensure_installed, cfg)
         await asyncio.to_thread(launch_app, cfg)
         deadline = time.monotonic() + START_TIMEOUT
         while time.monotonic() < deadline:
@@ -122,7 +139,7 @@ async def start(cfg):
         return {'running': False, 'url': url, 'error':
                 f'VoiceStudio launched but /health was not ready within {START_TIMEOUT}s. '
                 f'Check the app startup screen/logs and voicestudio.url ({url}), then retry status.'}
-    except (OSError, ValueError, httpx.InvalidURL) as exc:
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError, httpx.InvalidURL) as exc:
         return {'running': False, 'error':
                 f'Cannot start VoiceStudio: {exc}. Check voicestudio.exe and the app installation.'}
 

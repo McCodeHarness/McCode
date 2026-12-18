@@ -1272,6 +1272,19 @@ async def ping(profile:str):
     except Exception as e:
         return {'ok':False,'error':str(e)[:300]}
 
+
+@app.post('/api/ping')
+async def test_selected_profile(profile:str):
+    try:
+        cfg=config()
+        from . import first_use
+        _,provider=profile_config(cfg,profile)
+        if first_use.is_local(provider):
+            await first_use.ensure_ollama()
+        return await asyncio.wait_for(_probe_profile(cfg, profile), timeout=45)
+    except Exception as e:
+        return {'ok':False,'error':str(e)[:300]}
+
 PROFILE_HEALTH_TTL = 3600.0
 _profile_health = {'checked_at': 0.0, 'results': {}, 'sweep_total': 0, 'sweep_done': 0}
 _profile_health_lock = asyncio.Lock()

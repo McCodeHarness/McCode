@@ -412,13 +412,16 @@ async function pingModel(id = $('#profile').value) {
   const sequence = isSelected ? ++pingSeq : null;
   if (isSelected) {
     dot.className = 'testing';
-    dot.title = 'Testing selected model…';
+    const localOllama = cfg.profiles.find(p => p.id === id)?.provider === 'ollama-local';
+    dot.title = localOllama ? 'Checking local Ollama. First use may download 1.82 GB…' : 'Testing selected model…';
+    if (localOllama) toast(dot.title);
     dot.setAttribute('aria-busy', 'true');
   }
 
   let result;
   try {
     const response = await fetch('/api/ping?profile=' + encodeURIComponent(id), {
+      method: 'POST',
       headers: {'X-McCode':'1'},
       cache: 'no-store'
     });

@@ -500,7 +500,7 @@ class Window(QMainWindow):
     def open_voicestudio(self):
         url=(config().get('voicestudio') or {}).get('url') or voicestudio.DEFAULT_URL
         self.show_right_tool(self.voice_view)
-        self.voice_view.setHtml(self._tool_status_html('Connecting to Voice Studio','Checking its local speech service. McCode will open the embedded studio when it is ready.'))
+        self.voice_view.setHtml(self._tool_status_html('Connecting to Voice Studio','Checking the speech service. The first local launch downloads and installs VoiceStudio (175 MB) if missing. Backend and model setup can take several minutes.'))
         self.statusBar().showMessage('Starting Voice Studio · checking its local speech service…')
         if not self.voice_start_pending:
             self.voice_start_pending=True

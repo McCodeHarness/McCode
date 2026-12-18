@@ -455,10 +455,12 @@ class ToolRuntime:
             if action == 'open_url':
                 tor_browser.validate_url(args.get('url'))
             self._tor_window = None
-            await desktop_state.command('show_tor')
+            if not desktop_state.available():
+                raise RuntimeError('Open the McCode desktop window before launching Tor Browser.')
             install = tor_browser.find_installation(self.cfg)
             if not install:
-                raise RuntimeError('McCode could not find the official Tor Browser bundle.')
+                install = await asyncio.to_thread(tor_browser.install_browser, self.cfg)
+            await desktop_state.command('show_tor')
             for _ in range(80):
                 window = desktop_state.STATE.get('tor_window')
                 if desktop_state.available() and tor_window.valid_embedded_window(window, install['firefox']):

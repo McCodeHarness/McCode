@@ -8,7 +8,10 @@ try:
     with tempfile.TemporaryDirectory() as temp:
         os.environ["MCCODE_ROOT"] = temp
         (Path(temp) / "web").mkdir()
-        from mccode import desktop, server, vault, store
+        from mccode import desktop, server, vault, store, tor_browser, first_use, voicestudio, desktop_privacy
+        assert callable(first_use.ensure_ollama) and callable(voicestudio._ensure_installed)
+        assert callable(desktop_privacy.ClipboardDialog.offer_gpg)
+        assert callable(tor_browser.install_browser) and callable(desktop.TorPanel.bootstrap_finished)
         from tools.file_crawler import server as crawler
         from fastapi.testclient import TestClient
         assert (root / "web/index.html").is_file()

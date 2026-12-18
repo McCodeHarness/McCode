@@ -18,13 +18,28 @@ McCode² is a Windows coding workspace. Pick a model, point it at a project, and
 
 | Download | Best for | How to start |
 | --- | --- | --- |
-| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/McCode-1.0.1-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
-| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/McCode-1.0.1-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
-| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.1/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.1-windows-x64.msi` in PowerShell and compare the hash for that filename. |
+| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/McCode-1.0.2-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
+| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/McCode-1.0.2-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
+| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.2-windows-x64.msi` in PowerShell and compare the hash for that filename. |
 
-These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control. Optional programs such as Tor Browser, VoiceStudio, GnuPG and Ghidra are separate downloads.
+These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control and Ghidra separately if needed.
 
 The MSI installs to `%LOCALAPPDATA%\McCodeHarness`. Remove it from Windows **Installed apps**. Back up your local data before replacing an installation. The portable copy keeps application data beside the launcher, so moving that folder can also move credentials or chat history. Close any other McCode server before starting a different copy. The launcher can reuse a server on port 5123.
+
+### First use on Windows x64
+
+Opening McCode alone does not download these programs. Both Windows packages reuse existing installations where possible. Downloads use your regular internet connection and write files outside the portable folder.
+
+| When you first use… | What happens if the program is missing |
+| --- | --- |
+| [Tor Browser](#tor-browser) | McCode checks the Tor Project publisher signature, installs a per-user copy and opens the browser panel. |
+| Ollama Local | Sending a request or clicking the selected model’s test indicator downloads Ollama 0.40.23 (1.82 GB) and starts its local server. Allow 4.5 GB free for setup, plus model storage. Background health checks skip setup. |
+| [Voice Studio](#voicestudio-and-dictation) | McCode runs the VoiceStudio 0.6.1 installer (175 MB) silently for the default local service. Speech dependencies and models can require more downloads. |
+| [Encrypt/Decrypt](#openpgp-notepad) | Choose **Set up GnuPG…** and confirm to open the GnuPG 2.5.24 setup wizard (6 MB). You can decline and return later. |
+
+McCode checks the size and SHA-256 digest of the [Ollama](https://github.com/ollama/ollama/releases/tag/v0.40.23), [VoiceStudio](https://github.com/debpalash/VoiceStudio/releases/tag/v0.6.1) and [GnuPG](https://gnupg.org/download/) downloads against values in [first_use.py](mccode/first_use.py) before extracting or running them. VoiceStudio’s installer is unsigned. If verification fails, retry later or install the program yourself.
+
+**Choose your Ollama model.** Setup provides the runtime only. Use an installed tag or run `ollama pull <model-tag>` with a published tag of your choice. For the McCode-managed runtime use `& "$env:LOCALAPPDATA\McCodeHarness\runtimes\Ollama\ollama.exe" list` in PowerShell and substitute `pull <model-tag>` for `list` to download a model. Set the local profile’s model field to the exact tag shown by `list`. The sample tag may be unavailable on your machine. Cloud providers and custom endpoints skip local Ollama setup.
 
 ### Run from source
 
@@ -69,7 +84,7 @@ Then ask for a small change with a concrete check. For example, give the agent a
 
 | Route | What to configure |
 | --- | --- |
-| Local open-weight models | Start an OpenAI-compatible server such as Ollama. For a default local Ollama installation use `http://127.0.0.1:11434/v1` and a model tag installed on your machine. Change the preset if your tag differs. |
+| Local open-weight models | Select Ollama Local for automatic setup or start another OpenAI-compatible server. For a default local Ollama installation use `http://127.0.0.1:11434/v1` and a model tag installed on your machine. Change the preset if your tag differs. |
 | Hosted open or closed models | Enter the provider's compatible API base URL and your own key. McCode appends `/chat/completions`. Check the domain before adding credentials. Some presets need an account-specific URL. |
 | Anthropic | Choose Claude Sonnet 4.6 or Opus 4.6. Set `ANTHROPIC_API_KEY` before launch. These profiles use the [OpenAI compatibility endpoint](https://platform.claude.com/docs/en/api/openai-sdk). Some native Claude features are unavailable. |
 | RunPod | Use your own Pod and credentials. Review the managed session controls below before starting compute. |
@@ -240,7 +255,11 @@ Select a project workspace before editing. Try “Find every Python call to load
 
 ### Tor Browser
 
-Install Tor Browser separately. If discovery fails, set `MCCODE_TOR_BROWSER_PATH` to the installed browser location before starting McCode. Select **Tor Browser**, complete any connection prompt in its window, and use the arrow beside the button to **Pop out Tor Browser** or **Dock Tor Browser**. The desktop can bring a detached window back into view.
+**First use on Windows x64.** Open **Tor Browser** on the desktop toolbar. McCode looks for an existing installation first. If it cannot find one, the first request to open Tor downloads the current official Windows bundle and signature from the Tor Project in the background. This initial download uses your regular internet connection. Starting McCode or checking browser status alone does not download Tor.
+
+McCode requires a valid Windows signature from The Tor Project before running the installer. When GnuPG and the signing key are available, McCode also checks the [OpenPGP signature](https://support.torproject.org/tor-browser/getting-started/verifying-tor-browser/). McCode installs the portable browser under `%LOCALAPPDATA%\McCodeHarness\Tor Browser`, checks the bundle and opens it in the panel. Later launches reuse the installed browser. The portable ZIP also uses this per-user folder.
+
+If installation fails, check the message in the panel. Use **Retry opening Tor Browser** or follow the official download link. An incomplete destination is left untouched. If you already have a custom installation, set `MCCODE_TOR_BROWSER_PATH` to the installed browser location before starting McCode. Select **Tor Browser**, complete any connection prompt in its window, and use the arrow beside the button to **Pop out Tor Browser** or **Dock Tor Browser**. The desktop can bring a detached window back into view.
 
 The `tor_browser` tool can check installation and connection status, list tabs, inspect page elements, click or type into a selected control, or work from a fresh window screenshot. It supports HTTPS destinations and HTTP or HTTPS onion addresses. If the embedded browser closes or the route cannot be verified within 90 seconds, navigation stops. McCode does not retry that destination through ordinary Chromium.
 
@@ -252,7 +271,7 @@ A desktop workflow holds control across several actions. Release it before askin
 
 ## VoiceStudio and dictation
 
-**Voice Studio** on the Windows toolbar opens the local VoiceStudio interface in the right panel. Install VoiceStudio separately. McCode looks for the Windows app under `%LOCALAPPDATA%\Programs\VoiceStudio` and its service at `http://127.0.0.1:3900`. For a custom installation, set `voicestudio.exe` and `voicestudio.url` inside the local configuration's `voicestudio` object. Start with a status check if the panel is blank.
+**Voice Studio** on the Windows toolbar opens the built-in panel. The separate app installs automatically on first local start if missing. McCode looks for the Windows app under `%LOCALAPPDATA%\Programs\VoiceStudio` and its service at `http://127.0.0.1:3900`. For a custom installation, set `voicestudio.exe` and `voicestudio.url` inside the local configuration's `voicestudio` object. Custom paths and remote services skip automatic installation.
 
 | Task | Example request |
 | --- | --- |
@@ -268,7 +287,7 @@ For **dictating a prompt**, open **Settings & models → Speech input**. Choose 
 
 ### OpenPGP Notepad
 
-The desktop **Encrypt\Decrypt** button opens a separate text editor. Install GnuPG, for example through Gpg4win, if McCode cannot find `gpg.exe`. McCode uses a dedicated keyring under `%LOCALAPPDATA%\McCode\OpenPGP`. Treat that folder as sensitive even when the application runs from a portable ZIP.
+The desktop **Encrypt\Decrypt** button opens a built-in text editor that uses `gpg.exe` for cryptographic operations. Kleopatra is optional. If GnuPG is missing, use **Set up GnuPG…** or install it independently. McCode uses a dedicated keyring under `%LOCALAPPDATA%\McCode\OpenPGP`. Treat that folder as sensitive even when the application runs from a portable ZIP.
 
 1. Choose **Import key file** or paste an armored key and use **Import Notepad**. Compare the key fingerprint with a trusted copy before choosing a recipient.
 2. Type a message or select **Read clipboard**. The plaintext limit is 2 MiB. Select **Encrypt for me**, **Encrypt for others**, **Encrypt with password** or a combination. Add **Sign as** to sign the message. Signing alone leaves the message readable.

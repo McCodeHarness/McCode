@@ -444,6 +444,9 @@ def _sanitize_messages(messages):
 async def completion(cfg,profile,messages,tools=None,on_delta=None,on_error=None):
     from .runpod_control import controller
     _,provider=profile_config(cfg,profile)
+    from . import first_use
+    if first_use.is_local(provider) and not cfg.get('_health_probe'):
+        await first_use.ensure_ollama(_MODEL_WAIT.get())
     if provider.get('id')=='colab' and not cfg.get('_health_probe'):
         from . import colab_model
         await colab_model.ensure_started(cfg,note=_MODEL_WAIT.get())
@@ -631,6 +634,8 @@ async def run_agent(cfg,history,emit,profile=None,depth=0,name='McCode',control=
     async with model_http_client():
         await emit({'type':'performance','agent':name,'phase':'model_client_setup','duration_ms':round((time.perf_counter()-setup)*1000,1)})
         async def pacing_status(delay,reason):
+            if delay == 0 and str(reason).startswith('Preparing local Ollama'):
+                return await emit({'type':'status','agent':name,'message':reason})
             message='Waiting for another request to this provider to finish' if delay is None else ('Rate-limit cooldown' if reason=='rate_limit_cooldown' else (str(reason) if reason and reason!='pacing' else 'Pacing model requests'))+f' · waiting {math.ceil(delay)} seconds'
             await emit({'type':'status','agent':name,'message':message})
         wait_token=_MODEL_WAIT.set(pacing_status)
