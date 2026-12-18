@@ -155,13 +155,106 @@
       .finally(() => { runpodRequest = null; });
     return runpodRequest;
   }
+  const quick = $('#modelQuick');
+  const menu = $('#modelQuickList');
+  const alphabetic = new Intl.Collator(undefined, {sensitivity:'base', numeric:true});
+  function setHealth(row, option) {
+    const state = window.mcModelHealth?.[option.value];
+    row.dataset.health = !state ? 'unknown' : state.ok ? 'up' : 'down';
+    row.title = option.title || 'Not tested yet';
+    row.setAttribute('aria-label', (pinned.has(option.value) ? 'Starred, ' : '') +
+      option.text + ', ' + row.title);
+  }
+  function sortedOptions() {
+    return Array.from(profile.options).sort((a, b) =>
+      Number(pinned.has(b.value)) - Number(pinned.has(a.value)) ||
+      alphabetic.compare(a.text, b.text));
+  }
+  window.mcQuickModels = () => sortedOptions().map(option => ({
+    id: option.value, name: option.text, selected: option.selected,
+    starred: pinned.has(option.value), health: option.className, title: option.title
+  }));
+  function showModels() {
+    if (menu.matches(':popover-open')) return menu.hidePopover();
+    const entries = sortedOptions();
+    if (!entries.length) return;
+    menu.replaceChildren();
+    for (const [index, option] of entries.entries()) {
+      const starred = pinned.has(option.value);
+      if (index && !starred && pinned.has(entries[index - 1].value)) {
+        const rule = document.createElement('hr');
+        rule.setAttribute('role', 'separator');
+        menu.append(rule);
+      }
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.tabIndex = -1;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(option.selected));
+      row.dataset.starred = String(starred);
+      row.textContent = option.text;
+      row.value = option.value;
+      setHealth(row, option);
+      row.onclick = () => {
+        menu.hidePopover();
+        profile.value = option.value;
+        profile.dispatchEvent(new Event('change', {bubbles:true}));
+        quick.focus();
+      };
+      menu.append(row);
+    }
+    const rect = quick.getBoundingClientRect();
+    menu.style.top = (rect.bottom + 4) + 'px';
+    menu.style.maxHeight = Math.min(460, innerHeight - rect.bottom - 14) + 'px';
+    menu.showPopover();
+    menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - menu.offsetWidth - 8)) + 'px';
+    quick.setAttribute('aria-expanded', 'true');
+    const current = menu.querySelector('[aria-selected=true]') || menu.firstElementChild;
+    current.focus({preventScroll:true});
+    menu.scrollTop = 0;
+  }
+  quick.addEventListener('click', showModels);
+  quick.addEventListener('keydown', event => {
+    if (['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      showModels();
+    }
+  });
+  menu.addEventListener('toggle', () =>
+    quick.setAttribute('aria-expanded', String(menu.matches(':popover-open'))));
+  window.addEventListener('resize', () => menu.hidePopover());
+  let prefix = '', typedAt = 0;
+  menu.addEventListener('keydown', event => {
+    const rows = Array.from(menu.querySelectorAll('button'));
+    const index = rows.indexOf(event.target);
+    const move = {ArrowUp:index-1, ArrowDown:index+1, Home:0, End:rows.length-1};
+    if (event.key === 'Tab') { menu.hidePopover(); quick.focus(); return; }
+    if (Object.hasOwn(move, event.key)) {
+      event.preventDefault();
+      rows[Math.max(0, Math.min(rows.length - 1, move[event.key]))].focus();
+    } else if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const now = performance.now();
+      prefix = (now - typedAt < 800 ? prefix : '') + event.key.toLocaleLowerCase();
+      typedAt = now;
+      rows.find(row => row.textContent.toLocaleLowerCase().startsWith(prefix))?.focus();
+    }
+  });
+  document.addEventListener('mccode:model-health', () => {
+    if (!menu.matches(':popover-open')) return;
+    const options = new Map(Array.from(profile.options, o => [o.value, o]));
+    for (const row of menu.querySelectorAll('button')) {
+      const option = options.get(row.value);
+      if (option) setHealth(row, option);
+    }
+  });
   function syncTrigger() {
+    menu.hidePopover();
     const option = profile.selectedOptions?.[0];
     const name = option?.textContent || 'Choose a model';
     $('#profileSwitchName').textContent = name;
-    trigger.title = name + ' · Choose a model for your next message';
-    trigger.setAttribute('aria-label', 'Selected model: ' + name + '. Choose a model for your next message.');
-    if (option) trigger.dataset.profile = option.value;
+    quick.title = name + ' · Choose a model for your next message';
+    quick.setAttribute('aria-label', 'Selected model: ' + name + '. Choose a model for your next message.');
+    if (option) quick.dataset.profile = option.value;
   }
   function loadSettings() {
     return fetch('/api/config', { headers: { 'X-McCode': '1' } }).then((response) => {

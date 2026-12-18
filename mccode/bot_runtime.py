@@ -134,15 +134,23 @@ async def _ssh(command, timeout=120, *, workspace=True):
 
 
 async def start():
-    if not configured():
-        raise ValueError('The dedicated computer has not been provisioned on this host.')
     async with _LOCK:
+        if not configured():
+            if not _ssh_executable():
+                raise RuntimeError('Enable Windows OpenSSH Client and retry bot computer setup.')
+            from . import bot_setup
+            try:
+                await asyncio.to_thread(bot_setup.ensure, root())
+            except Exception as exc:
+                raise RuntimeError(f'Bot computer setup failed: {exc}') from exc
+            if not configured():
+                raise RuntimeError('Bot computer setup did not complete.')
         if not await _running():
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
             with (root() / 'qemu.log').open('ab') as log:
                 proc = subprocess.Popen([
                     str(qemu('qemu-system-x86_64')), '-name', INSTANCE,
-                    '-accel', 'whpx', '-m', '1536', '-smp', '2',
+                    '-accel', 'whpx', '-accel', 'tcg', '-m', '1536', '-smp', '2',
                     '-display', 'none', '-monitor', 'none', '-serial', 'file:console.log',
                     '-qmp', f'tcp:127.0.0.1:{QMP_PORT},server=on,wait=off',
                     '-netdev', f'user,id=guest,hostfwd=tcp:127.0.0.1:{SSH_PORT}-:22',
@@ -158,7 +166,7 @@ async def start():
                 await asyncio.sleep(.3)
         if not _ssh_executable():
             raise RuntimeError('The Windows OpenSSH client is unavailable.')
-        deadline = asyncio.get_running_loop().time() + 90
+        deadline = asyncio.get_running_loop().time() + 240
         while asyncio.get_running_loop().time() < deadline:
             if (await _ssh('true', timeout=8, workspace=False))[0] == 0:
                 return await status()

@@ -37,7 +37,7 @@ _load_local_secrets()
 
 def is_scratch(path):
     return os.path.normcase(os.path.realpath(path)) == os.path.normcase(os.path.realpath(SCRATCH))
-DEFAULT = {'providers': [], 'default_profile': '', 'profiles': [], 'mcp_servers': {}, 'workspace': SCRATCH, 'max_tokens': 16384, 'context_chars': 160000}
+DEFAULT = {'h2_enabled': False, 'providers': [], 'default_profile': '', 'profiles': [], 'mcp_servers': {}, 'workspace': SCRATCH, 'max_tokens': 16384, 'context_chars': 160000}
 
 def config():
     p = DATA / 'config.json'

@@ -381,6 +381,35 @@ def profile_config(cfg,id=None):
     if not provider:raise ValueError('Profile provider is missing.')
     return chosen,provider
 
+
+def _experiential_flash(profile,provider):
+    # Experiential's December 1214 routes have 1 Mi tokens of context and 384 Ki of output.
+    return ((str(provider.get('base_url','')).lower()+'/').startswith('https://api.experientiallabs.ai/')
+            and str(profile.get('model','')).lower() in ('deepseek-v4.1-flash-1214',
+                'deepseek-v4.1-flash-1214-uncensored','deepseek-v4.1-flash-1214-uncensored:free'))
+
+
+def context_window(cfg,profile,provider):
+    for field in ('context_tokens','context_length','context_window'):
+        try:
+            value=int(profile.get(field) or 0)
+            if value>0:return value
+        except (TypeError,ValueError):
+            pass
+    if _experiential_flash(profile,provider):
+        return 1048576
+    return max(1,int(cfg.get('context_tokens') or 128000))
+
+
+def response_limit(cfg,profile,provider):
+    window=context_window(cfg,profile,provider)
+    requested=int(profile.get('max_tokens') or cfg.get('max_tokens') or 16384)
+    if _experiential_flash(profile,provider):
+        requested=min(requested,393216)
+    if requested>=window:
+        return max(1,min(16384,window//4))
+    return max(1,requested)
+
 def recent_prompts(history):
     prompts=[]
     for m in history:
@@ -475,7 +504,7 @@ async def _paced_completion(cfg,profile,messages,tools,on_delta,gate,interval,co
         if on_error:
             try:await on_error({'type':'provider_error','status':status,'profile':str(p.get('id','')),'provider':str(provider.get('id','')),'message':str(message)[:2000]})
             except Exception:pass
-    body={'model':p['model'],'messages':_sanitize_messages(messages),'max_tokens':int(p.get('max_tokens',cfg['max_tokens']))}
+    body={'model':p['model'],'messages':_sanitize_messages(messages),'max_tokens':response_limit(cfg,p,provider)}
     if tools:body.update(tools=tools,tool_choice='auto')
     if p.get('extra'):body.update(p['extra'])
     headers=dict(provider.get('headers',{}))
@@ -658,6 +687,8 @@ async def _run_agent(cfg,history,emit,profile=None,depth=0,name='McCode',control
         if not isinstance(role,str):return {'error':'subagent name must be a string.'}
         h2_options,h2_error=_parse_harness2_assignment(a.get('harness2'))
         if h2_error:return {'error':h2_error}
+        if cfg.get('h2_enabled') is not True:
+            h2_options=None
         roster_target=None
         roster_state=None
         if a.get('name') and team_roster_scope(cfg):
@@ -837,8 +868,9 @@ async def _run_agent(cfg,history,emit,profile=None,depth=0,name='McCode',control
                            +roster_manager_visibility(cfg,manager)+'\n'
                            'You may delegate bounded work to a non-manager persistent roster bot by exact quoted name. '
                            'For workers using McCode API model profiles, that worker keeps its configured model, instructions, built-in tool allowlist and MCP server allowlist. '
-                           'For a substantial bounded assignment that merits independent comparison, explicitly pass the structured subagent argument harness2={"enabled": true, "k": 2}; omit it for normal direct work. '
+                           +('For a substantial bounded assignment that merits independent comparison, explicitly pass the structured subagent argument harness2={"enabled": true, "k": 2}; omit it for normal direct work. '
                            'Per-assignment Harness² keeps the worker model, role, instructions, and tool/MCP allowlists in every trial, but nested Harness² inside an existing trial is rejected. '
+                            if cfg.get('h2_enabled') is True else 'Harness trials are disabled. Delegate direct work only. ')+
                            'Delegation is non-recursive: workers cannot start another roster worker or Harness² cycle.')
     research_only=bool(cfg.get('_web_research_only'))
     if restricted is not None:
@@ -977,9 +1009,9 @@ async def _run_agent(cfg,history,emit,profile=None,depth=0,name='McCode',control
             async def compact(force=False):
                 nonlocal transcript
                 base=int(cfg.get('context_chars',160000))
-                try:p,_=profile_config(cfg,profile);window=int(p.get('context_tokens') or cfg.get('context_tokens') or 128000)
+                try:p,provider=profile_config(cfg,profile);window=context_window(cfg,p,provider)
                 except Exception:window=None
-                threshold=base if window is None else min(base,int(window*4*0.75))
+                threshold=base if window is None else min(base,3*window,4*(window-response_limit(cfg,p,provider)))
                 if not force and (len(transcript)<=6 or len(text_context(directory.trim_reference_results(transcript,local_qwen)))<=threshold):return False
                 w=window or 128000
                 # Compact only complete earlier turns, never separate a tool call from its result.

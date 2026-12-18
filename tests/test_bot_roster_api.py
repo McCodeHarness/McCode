@@ -66,6 +66,7 @@ def _install_import_stubs():
         "mccode.agent",
         run_agent=async_none,
         profile_config=lambda cfg, profile=None: ({}, {}),
+        context_window=lambda cfg, profile, provider: 128000,
         completion=async_none,
         text_context=lambda *args, **kwargs: "",
         active_roster_manager=lambda cfg: None,

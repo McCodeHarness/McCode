@@ -11,6 +11,8 @@ try:
         from mccode import desktop, server, vault, store, tor_browser, first_use, voicestudio, desktop_privacy
         assert callable(first_use.ensure_ollama) and callable(voicestudio._ensure_installed)
         assert callable(desktop_privacy.ClipboardDialog.offer_gpg)
+        from mccode import bot_setup, bot_runtime
+        assert callable(bot_setup.ensure) and not bot_runtime.configured()
         assert callable(tor_browser.install_browser) and callable(desktop.TorPanel.bootstrap_finished)
         from tools.file_crawler import server as crawler
         from fastapi.testclient import TestClient

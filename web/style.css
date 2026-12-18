@@ -466,6 +466,17 @@ dialog[open]{position:fixed;inset:0;margin:auto;z-index:200}
 .model-switch-copy strong{overflow:hidden;color:var(--text);font-size:11px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .model-switch-chevron{color:var(--muted);font-size:15px;line-height:1}
 #profile[hidden]{display:none}
+html:not(.desktop-mode) main>header:has(#modelQuick){flex-wrap:wrap;gap:6px 9px}html:not(.desktop-mode) .head-right-row:has(#modelQuick){flex-wrap:wrap;gap:6px}#profileSwitch{padding:6px 9px;font-weight:600}
+#modelQuickList{position:fixed;inset:auto;margin:0;padding:5px;width:min(330px,calc(100vw - 16px));box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;background:#201525;border:1px solid #75577e;border-radius:10px;box-shadow:0 15px 44px #0009;color:#f2e7f6}
+#modelQuickList button{display:grid;grid-template-columns:17px 1fr 15px;align-items:center;text-align:left;width:100%;min-height:32px;padding:6px 8px;gap:4px;border:0;background:transparent;color:inherit;font-size:12px;font-weight:400;white-space:normal;overflow-wrap:anywhere}
+#modelQuickList button::before,#modelQuickList button::after{content:''}
+#modelQuickList [data-starred=true]::before{content:'★';color:#ffd68a}
+#modelQuickList [aria-selected=true]::after{content:'✓';color:#edbff5}
+#modelQuickList [data-health=up]{font-weight:700}
+#modelQuickList [data-health=down]{color:#a49da9}
+#modelQuickList button:hover,#modelQuickList button:focus{background:#412948;outline:none}
+#modelQuickList hr{margin:5px 6px;border:0;border-top:1px solid #765c7d}
+@media(max-width:700px){#modelQuick{max-width:calc(100vw - 147px);min-width:0}}
 #profile option.profile-up{font-weight:700}
 #profile option.profile-down{color:#7d8490}
 .model-option.health-up .model-option-name-line strong{font-weight:800;color:#d8f0e3}

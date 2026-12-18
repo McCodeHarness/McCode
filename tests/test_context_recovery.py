@@ -70,7 +70,7 @@ def test_empty_context_recovers_same_chat_last_four(tmp_path,monkeypatch):
     assert [m['content'] for m in captured if m['role']=='user']==[f'Prompt {i}' for i in range(3,7)]
 
 def test_active_compact_http_returns_while_model_running(tmp_path,monkeypatch):
-    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path));state={}
+    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path)|{'h2_enabled':True});state={}
     async def fake_agent(cfg,task_text,emit,*,profile=None,history=None,control=None,goal=None):
         state['control']=control;await asyncio.sleep(30)
     async def summary(*args,**kwargs):return {'role':'assistant','content':'Work summary'},{}

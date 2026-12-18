@@ -18,9 +18,9 @@ McCode² is a Windows coding workspace. Pick a model, point it at a project, and
 
 | Download | Best for | How to start |
 | --- | --- | --- |
-| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/McCode-1.0.2-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
-| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/McCode-1.0.2-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
-| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.2/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.2-windows-x64.msi` in PowerShell and compare the hash for that filename. |
+| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
+| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
+| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.3-windows-x64.msi` in PowerShell and compare the hash for that filename. |
 
 These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control and Ghidra separately if needed.
 
@@ -36,6 +36,7 @@ Opening McCode alone does not download these programs. Both Windows packages reu
 | Ollama Local | Sending a request or clicking the selected model’s test indicator downloads Ollama 0.40.23 (1.82 GB) and starts its local server. Allow 4.5 GB free for setup, plus model storage. Background health checks skip setup. |
 | [Voice Studio](#voicestudio-and-dictation) | McCode runs the VoiceStudio 0.6.1 installer (175 MB) silently for the default local service. Speech dependencies and models can require more downloads. |
 | [Encrypt/Decrypt](#openpgp-notepad) | Choose **Set up GnuPG…** and confirm to open the GnuPG 2.5.24 setup wizard (6 MB). You can decline and return later. |
+| [Bot computer](#manage-agents-and-their-linux-computer) | The first start downloads verified QEMU and Alpine Linux components and creates a persistent guest for the bots. Existing guest disks and snapshots stay in place. |
 
 McCode checks the size and SHA-256 digest of the [Ollama](https://github.com/ollama/ollama/releases/tag/v0.40.23), [VoiceStudio](https://github.com/debpalash/VoiceStudio/releases/tag/v0.6.1) and [GnuPG](https://gnupg.org/download/) downloads against values in [first_use.py](mccode/first_use.py) before extracting or running them. VoiceStudio’s installer is unsigned. If verification fails, retry later or install the program yourself.
 
@@ -107,6 +108,8 @@ A provider can support chat while lacking streaming, vision or tool calling. For
 
 ## How Harness² works
 
+**Harness² is off by default.** Check **Use ²** for multi-trial work. Sending or retrying uses the checkbox as it appears at that moment. Clearing it hides trial reports, including those from earlier turns when you reopen a chat. A turn already running keeps its original mode.
+
 For a quick edit, use the single agent. For a change where two implementations might both look plausible, enable **Harness²** and give the trials a way to demonstrate success.
 
 > Fix the date parser so it rejects impossible calendar dates. Preserve the documented input formats. Add a regression test for a leap year and one for an invalid day. Run the parser suite and show the result.
@@ -134,13 +137,27 @@ The [engine](mccode/harness2/engine.py) also supports sequential refinement (`se
 
 The dark plum interface has collapsible side panels, a resizable sidebar and adjustable space for chats and tools. Drag the divider above the tools, use its arrow keys or double-click to reset it. The session panel collects edited files, links and images while terminal transcripts stay in the bottom dock. Click the build version for release history.
 
-Search the model picker, pin favorite profiles or filter by **Coding**, **Vision**, **Fast** and **Long context**. These filters use profile descriptions. Edit **Task specialization** in Settings to describe a custom profile. Each profile can set its own output limit and become the default. Settings also control spell checking, the context compaction threshold and provider request intervals.
+Use the **Models** button to search and star models. The dot beside it tests the selected model. The dropdown to the right lists starred models alphabetically, followed by a divider and the other models in alphabetical order. Bold names responded at the latest check. Gray names did not respond. You can still select one to retry. Unchecked models use regular text.
 
-### Manage agents and the optional Linux guest
+In **Models**, filter by **Coding**, **Vision**, **Fast** and **Long context**. These filters use profile descriptions. Edit **Task specialization** in Settings to describe a custom profile. Each profile can set its own output limit and become the default. Settings also control spell checking, the context compaction threshold and provider request intervals.
+
+### Set a model’s context window
+
+In **Settings**, set **Context window (tokens)** to the input and output capacity of that model. Set **Max output tokens** separately to limit the reply. Leave the context field blank to use known model metadata or the configured default. If neither supplies a size, the meter labels the 128k fallback as a default.
+
+The meter updates when you switch models and includes a rough allowance for images and your draft. It estimates input before compaction. A full bar no longer interrupts sending or steering. McCode can compact long conversations automatically, and the provider can still reject a request that exceeds its actual limit.
+
+### Manage agents and their Linux computer
 
 From **Bots**, add or edit workers, select allowed built-in tools and MCP servers for each, choose **Set manager**, then **Start team chat**. The activity view shows agent work as it happens. Use **Scheduled tasks** to inspect upcoming runs and past results, run a task immediately or pause it.
 
-**Bots → Bot computer** controls a separately provisioned Alpine Linux guest under QEMU. Start it to run Linux commands and see output, errors and exit codes. Shut down the guest before saving or restoring a named snapshot. Restoring replaces changes made since that snapshot. The guest disk must be supplied separately.
+**The bots have their own persistent Linux computer.** This Alpine Linux guest runs under QEMU and is reserved for the bots. A bot with access to the `bot_computer` tool can start the guest, run commands in its own workspace, inspect the results and continue its work across sessions.
+
+The first time a bot starts its computer, McCode downloads [QEMU](https://qemu.weilnetz.de/w64/2026/), an [Alpine Linux cloud image](https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/cloud/) and temporary 7-Zip and pycdlib setup tools. McCode verifies each download against a pinned SHA-256 digest, generates a unique SSH key and creates an 8 GiB virtual disk. Allow approximately 393 MB of downloads, 8 GiB of free space and several minutes for the first boot. Enable **OpenSSH Client** in Windows Optional Features if missing. McCode falls back to software emulation if Windows Hypervisor Platform is unavailable.
+
+Use **Bots → Bot computer** to check status, set up and start the guest on the bots’ behalf, shut it down or manage snapshots. Checking status alone does not initiate setup. Shut down the guest before saving or restoring a named snapshot. Restoring discards changes the bots made after that snapshot.
+
+Back up the entire `data/bot-runtime` directory with the guest stopped. The disk, snapshots and SSH key belong together. Setup leaves an incomplete installation untouched so you can restore it from backup.
 
 ### Recover files and manage terminal sessions
 
@@ -159,7 +176,7 @@ When the desktop is idle with an empty composer, it can follow incoming remote w
 | Control | What it does |
 | --- | --- |
 | Streaming and reconnect | Follow active work, stop a run, reopen saved conversations and catch up after a lost connection. Errors and fallback notices stay with the chat. |
-| Queue and steering | During a run, **Enter** queues a follow-up. **Ctrl+Enter** steers active work at a model or tool boundary. Edit, reorder, pause, resume or remove pending work. |
+| Queue and steering | During a run, **Enter**, **Ctrl+Enter** or **Steer** applies your message at the next model or tool boundary. Select **Queue** to save a follow-up for later. With an empty composer, **Steer** promotes the next queued message. Edit, reorder, pause, resume or remove pending work. |
 | Goals | Keep working toward a stated result across bounded sessions. Edit, pause, resume or cancel the goal. |
 | Context and memory | Inspect the context window and largest messages, compact long threads, manage cross-chat memory and reference chats by thread ID. |
 | Navigation | **Ctrl+K** opens the command palette. **Ctrl+F** searches the conversation. **Alt+Shift+F** toggles focus mode. Jump between answers and revisit recent workspaces. |
@@ -254,6 +271,8 @@ Select a project workspace before editing. Try “Find every Python call to load
 | A native Windows program | Ask the agent to inspect the desktop | A vision-capable model can use screenshots, pointer actions, dragging, scrolling, typing and keyboard shortcuts. Coordinate actions use the primary screen. |
 
 ### Tor Browser
+
+Popping out, minimizing or docking the panel reuses the existing browser. If you close the browser or Windows cannot confirm its status, use **Retry opening Tor Browser** to reconnect.
 
 **First use on Windows x64.** Open **Tor Browser** on the desktop toolbar. McCode looks for an existing installation first. If it cannot find one, the first request to open Tor downloads the current official Windows bundle and signature from the Tor Project in the background. This initial download uses your regular internet connection. Starting McCode or checking browser status alone does not download Tor.
 

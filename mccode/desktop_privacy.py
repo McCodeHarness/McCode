@@ -320,6 +320,8 @@ class TorPanel(QWidget):
         self.install = None
         self.starting = False
         self.rehosting = False
+        self.first_show = True
+        self.lost_checks = 0
         self.attach_timer = QTimer(self)
         self.attach_timer.setInterval(300)
         self.attach_timer.timeout.connect(self.find_window)
@@ -350,7 +352,14 @@ class TorPanel(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.ensure_embedded()
+        self.open_once()
+
+    def open_once(self):
+        # Qt emits show events on restore and when a foreign window moves
+        # between hosts. Only the initial presentation may start Firefox.
+        if self.first_show and not self.rehosting:
+            self.first_show = False
+            self.ensure_embedded()
 
     def move_to(self, layout):
         self.rehosting = True
@@ -376,7 +385,7 @@ class TorPanel(QWidget):
                 self.starting = False
                 self.show_error(str(exc))
         else:
-            self.ensure_embedded()
+            self.open_once()
 
     def ensure_embedded(self):
         if self.rehosting or self.window_handle() or self.starting:
@@ -401,6 +410,9 @@ class TorPanel(QWidget):
             self.show_error(error, missing_install=True)
             return
         self.install = result
+        if self.rehosting is True:
+            self.first_show = True
+            return
         self.status.setText('Tor Browser installed. Connecting it to McCode…')
         self.ensure_embedded()
 
@@ -412,8 +424,13 @@ class TorPanel(QWidget):
 
     def find_window(self):
         if self.rehosting or self.window_handle():
+            self.lost_checks = 0
             return
         if self.browser:
+            # A transient HWND lookup failure must not tear down a live view.
+            self.lost_checks += 1
+            if self.lost_checks < 3:
+                return
             self.detach()
             self.attempts = 0
             self.status.setText('Reconnecting the Tor Browser view…')
@@ -445,6 +462,7 @@ class TorPanel(QWidget):
         container = QWidget.createWindowContainer(window, self)
         container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         container.setAccessibleName('Embedded Tor Browser')
+        self.lost_checks = 0
         self.browser = (handle, window, container, style, placement)
         self.click_focus = TorClickFocus(self)
         QApplication.instance().installNativeEventFilter(self.click_focus)

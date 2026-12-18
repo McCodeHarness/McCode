@@ -267,6 +267,10 @@ class Window(QMainWindow):
         add_chip('CyberSecurity', lambda: self.show_right_tool(self.cybersecurity_view))
         add_chip('Voice Studio', self.open_voicestudio)
         spacer=QWidget();spacer.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);toolbar.addWidget(spacer)
+        self.models_button = QPushButton('Models')
+        self.models_button.setToolTip('Search and star models (Alt+M)')
+        self.models_button.clicked.connect(lambda: self.chat.page().runJavaScript("document.querySelector('#profileSwitch')?.click()"))
+        toolbar.addWidget(self.models_button)
         self.model_dot = QPushButton('●')
         self.model_dot.setObjectName('McCodeModelTest')
         self.model_dot.setFixedWidth(22)
@@ -278,9 +282,10 @@ class Window(QMainWindow):
         self.paint_model_dot('')
         self.model_selector=QPushButton('Choose a model ▾')
         self.model_selector.setObjectName('McCodeModelSelector')
-        self.model_selector.setMinimumWidth(220)
-        self.model_selector.setMaximumWidth(270)
-        self.model_selector.clicked.connect(lambda: self.chat.page().runJavaScript("document.querySelector('#profileSwitch')?.click()"))
+        self.model_selector.setMinimumWidth(156)
+        self.model_selector.setMaximumWidth(235)
+        self.model_selector.clicked.connect(lambda: self.chat.page().runJavaScript(
+            "JSON.stringify(window.mcQuickModels?.() || [])", self.show_quick_models))
         toolbar.addWidget(self.model_selector)
         self.fallback=QCheckBox('Fallback');self.fallback.setObjectName('McCodeFallback');self.fallback.setToolTip('Fall back to another model when the selected model is unavailable');self.fallback.clicked.connect(lambda checked:self.chat.page().runJavaScript("(()=>{const e=document.querySelector('#autoFallbackTop');e.checked="+json.dumps(checked)+";e.dispatchEvent(new Event('change'))})()"));toolbar.addWidget(self.fallback)
         access=QLabel('FULL ACCESS');access.setObjectName('McCodeAccess');toolbar.addWidget(access)
@@ -354,6 +359,74 @@ class Window(QMainWindow):
             try:
                 with (DATA/'backend-supervisor.log').open('a',encoding='utf-8') as log:log.write(f'Backend restart failed: {type(exc).__name__}: {exc}\n')
             except OSError:pass
+
+    def show_quick_models(self, result):
+        from PySide6.QtCore import QPoint, QSize
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QListWidget, QListWidgetItem
+
+        if not result or not self.isVisible():
+            return
+        entries = json.loads(result)
+        if not entries:
+            return
+        anchor = self.model_selector
+        menu = QListWidget(self)
+        menu.setObjectName('QuickModels')
+        menu.setWindowFlags(Qt.WindowType.Popup)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.setAccessibleName('Model profiles')
+        menu.setStyleSheet('''
+            #QuickModels {background:#201525;color:#f2e7f6;border:1px solid #75577e;padding:4px}
+            #QuickModels::item {padding:6px 9px;border-radius:4px}
+            #QuickModels::item:hover,#QuickModels::item:selected {background:#46294d}
+        ''')
+        menu.setTextElideMode(Qt.TextElideMode.ElideRight)
+        menu.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        previous_star = False
+        for entry in entries:
+            if previous_star and not entry['starred']:
+                divider = QListWidgetItem(menu)
+                divider.setFlags(Qt.ItemFlag.NoItemFlags)
+                divider.setSizeHint(QSize(1, 13))
+                line = QWidget()
+                line.setStyleSheet('background:#89648f')
+                menu.setItemWidget(divider, line)
+            previous_star = entry['starred']
+            row = QListWidgetItem(('★  ' if entry['starred'] else '') + entry['name'], menu)
+            row.setData(Qt.ItemDataRole.UserRole, entry['id'])
+            row.setToolTip(entry['name'] + ' · ' + (entry['title'] or 'Not tested yet'))
+            if entry['health'] == 'profile-up':
+                font = row.font()
+                font.setBold(True)
+                row.setFont(font)
+            elif entry['health'] == 'profile-down':
+                row.setForeground(QColor('#a49da9'))
+            if entry['selected']:
+                menu.setCurrentItem(row)
+
+        def choose(row):
+            model_id = row.data(Qt.ItemDataRole.UserRole)
+            if not model_id or not menu.isVisible():
+                return
+            menu.close()
+            self.chat.page().runJavaScript(
+                "(()=>{const p=document.querySelector('#profile'), id=" + json.dumps(model_id) +
+                ";if([...p.options].some(o=>o.value===id)){p.value=id;p.dispatchEvent(new Event('change',{bubbles:true}))}})()")
+        menu.itemClicked.connect(choose)
+        menu.itemActivated.connect(choose)
+        bounds = anchor.screen().availableGeometry()
+        origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 3))
+        width = min(460, max(310, menu.sizeHintForColumn(0) + 44), bounds.width())
+        height = min(460, len(entries) * max(30, menu.sizeHintForRow(0)) + 26, bounds.height())
+        x = max(bounds.left(), min(origin.x(), bounds.right() - width))
+        y = origin.y()
+        if y + height > bounds.bottom():
+            y = max(bounds.top(), y - height - anchor.height() - 6)
+        menu.setGeometry(x, y, width, height)
+        menu.show()
+        menu.setFocus()
+        menu.scrollToTop()
 
     def sync_toolbar(self,result):
         self.toolbar_sync_pending=False

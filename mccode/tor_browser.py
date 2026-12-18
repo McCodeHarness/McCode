@@ -22,6 +22,7 @@ BOOTSTRAP_METADATA_URL = 'https://aus1.torproject.org/torbrowser/update_3/releas
 TOR_SIGNING_FINGERPRINT = 'EF6E286DDA85EA2A4BA7DE684E2C6E8793298290'
 MAX_INSTALLER_BYTES = 300 * 1024 * 1024
 _LAUNCH_LOCK = threading.Lock()
+_LAUNCHED = {}
 
 
 def _candidate_roots(cfg):
@@ -366,7 +367,7 @@ def _powershell_quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def _bundle_process_running(executable, listen_port=None):
+def _bundle_process_running(executable, listen_port=None, *, strict=False):
     """Check the exact bundled executable path; another Tor process is insufficient."""
     if os.name != 'nt':
         try:
@@ -397,21 +398,27 @@ def _bundle_process_running(executable, listen_port=None):
                            "-ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess); ")
         condition = " -and ($owners -contains $_.ProcessId)"
     command = (
-        f"$expected={expected}; " + select_listener +
+        "$ErrorActionPreference='Stop'; " + f"$expected={expected}; " + select_listener +
         "$process=Get-CimInstance Win32_Process -Filter \"Name='" +
-        Path(executable).name + "'\" -ErrorAction SilentlyContinue | "
+        Path(executable).name + "'\" -ErrorAction Stop | "
         "Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath,$expected,[StringComparison]::OrdinalIgnoreCase)"
         + condition + " }; "
         "if($process){'running'}else{'stopped'}"
     )
     try:
         result = subprocess.run([str(Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'), '-NoProfile', '-NonInteractive', '-Command', command],
+                                env={k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'},
                                 capture_output=True, text=True, timeout=8,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                                 check=False)
-        return result.returncode == 0 and result.stdout.strip().casefold() == 'running'
+        state = result.stdout.strip().casefold()
+        if result.returncode == 0 and state in ('running', 'stopped'):
+            return state == 'running'
     except (OSError, subprocess.SubprocessError):
-        return False
+        pass
+    if strict:
+        raise RuntimeError('Could not check for an existing Tor Browser. Retry when Windows responds.')
+    return False
 
 
 def _status(install):
@@ -432,13 +439,19 @@ def _status(install):
 
 def _launch(install):
     with _LAUNCH_LOCK:
-        if _bundle_process_running(install['firefox']):
+        key = os.path.normcase(os.path.realpath(install['firefox']))
+        process = _LAUNCHED.get(key)
+        if process is not None and process.poll() is None:
+            return False
+        _LAUNCHED.pop(key, None)
+        if _bundle_process_running(install['firefox'], strict=True):
             return False
         from .tor_bidi import ENDPOINT_FILE, record_endpoint
         ENDPOINT_FILE.unlink(missing_ok=True)
         process = subprocess.Popen([str(install['firefox']), '--remote-debugging-port', '0'],
                                    cwd=str(install['browser_dir']), stdin=subprocess.DEVNULL,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, close_fds=True)
+        _LAUNCHED[key] = process
         threading.Thread(target=record_endpoint, args=(process, process.stdout), daemon=True).start()
         return True
 

@@ -5,7 +5,7 @@ from fastapi import FastAPI,Request,HTTPException,UploadFile,File,Form
 from fastapi.responses import FileResponse,StreamingResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from .store import ROOT,DATA,config,save_config,chats,get_chat,save_chat,memory,log_event,chat_events,db
-from .agent import run_agent,profile_config,completion,text_context,active_roster_manager
+from .agent import context_window,run_agent,profile_config,completion,text_context,active_roster_manager
 from .harness2 import run_task,settings as harness2_settings
 from .harness2.engine import jev_profile_id as harness2_jev_profile_id
 from .tools import ToolRuntime,hidden_process_options,TOOLS
@@ -113,6 +113,15 @@ async def get_config():
     cfg['kaggle_direct_available']=kaggle_chat.installed()
     return cfg
 
+@app.post('/api/config/harness2')
+async def set_harness2(request:Request):
+    enabled=(await request.json()).get('enabled')
+    if not isinstance(enabled,bool):
+        raise HTTPException(400,'Harness mode must be true or false.')
+    async with runpod.lock:
+        save_config(config() | {'h2_enabled':enabled})
+    return {'saved':True}
+
 @app.post('/api/config')
 async def set_config(request:Request):
     async with runpod.lock:
@@ -136,6 +145,7 @@ async def _set_config(request:Request):
         provider_ids={p['id'] for p in value['providers']}
         if any(p['provider'] not in provider_ids or not p['model'].strip() for p in value['profiles']):raise ValueError('Each model profile needs a valid provider and model ID.')
         if any(not p['base_url'].startswith(('http://','https://')) for p in value['providers']):raise ValueError('Provider URLs must start with http:// or https://.')
+        if any('context_tokens' in p and (type(p['context_tokens']) is not int or p['context_tokens']<1) for p in value['profiles']):raise ValueError('Context window must be a positive whole number of tokens.')
         if any(int(p.get('max_tokens',value['max_tokens']))<1 for p in value['profiles']):raise ValueError('Profile token limits must be positive.')
         if int(value.get('context_chars',160000))<1000:raise ValueError('Context threshold must be at least 1000 characters.')
         if not isinstance(value.get('mcp_servers',{}),dict):raise ValueError('MCP servers must be a JSON object.')
@@ -548,7 +558,7 @@ async def compact_chat(id:str,request:Request):
             from .agent import recent_prompts
             try:
                 await run['emit']({'type':'status','message':'Compacting context in background; current work continues.'})
-                p,_=profile_config(cfg,profile);window=int(p.get('context_tokens') or 128000)
+                p,provider=profile_config(cfg,profile);window=context_window(cfg,p,provider)
                 budget=min(120000,max(4000,int(window*1.5)))
                 text=text_context(snapshot[:cut])
                 excerpt=text if len(text)<=budget else text[:budget//4]+'\n[Middle omitted]\n'+text[-budget*3//4:]
@@ -571,8 +581,8 @@ async def compact_chat(id:str,request:Request):
     if len(messages)<=4:return {'compacted':False,'message':'Nothing to compact yet'}
     cut=next((i for i in range(len(messages)-3,0,-1) if messages[i]['role'] in ('user','assistant')),None)
     if not cut:return {'compacted':False,'message':'Nothing to compact yet'}
-    p,_=profile_config(cfg,profile)
-    window=int(p.get('context_tokens') or 128000)
+    p,provider=profile_config(cfg,profile)
+    window=context_window(cfg,p,provider)
     text=text_context(messages[:cut])
     budget=min(120000,max(20000,int(window*3*0.5)))
     req=[{'role':'system','content':'Summarize the conversation for continuation. Preserve requests, decisions, paths, results and outstanding tasks.'}]
@@ -678,7 +688,6 @@ async def bot_computer_action(request:Request):
     try:
         if action=='start':return await bot_runtime.start()
         if action=='stop':return await bot_runtime.stop()
-        if action=='command':return await bot_runtime.command(value.get('command'),value.get('timeout',120))
         if action in ('snapshot','restore'):
             return await bot_runtime.snapshot(value.get('name'),restore=action=='restore')
         raise ValueError('Unknown bot computer action.')
@@ -852,8 +861,11 @@ async def launch_run(a,*,direct=False):
         if any(r.get('kaggle') and not r['task'].done() for r in RUNS.values()):
             raise HTTPException(409,'A Kaggle job is already running. Wait for its reply.')
     cfg=config()
-    try:harness2_settings(cfg)
-    except (ValueError,TypeError) as exc:raise HTTPException(400,str(exc))
+    requested=a.get('harness2')
+    if requested is not None and not isinstance(requested,bool):
+        raise HTTPException(400,'Harness mode must be true or false.')
+    if requested is not None:
+        cfg=cfg | {'h2_enabled':requested}
     id=a.get('chat_id') or uuid.uuid4().hex
     existing=get_chat(id)
     workspace=a.get('workspace') or (existing or {}).get('workspace') or cfg.get('workspace','')
@@ -887,8 +899,11 @@ async def launch_run(a,*,direct=False):
     if not text:text='Please inspect the attached image'+('s' if len(image_parts)!=1 else '')+' and help me with it.'
     if direct and len(text.encode('utf8'))>kaggle_chat.LIMIT:raise HTTPException(400,'Kaggle accepts up to 14,000 UTF-8 bytes per message.')
     live_browser=not direct and needs_live_browser(text,(existing or {}).get('messages',[]))
-    use_h2=not direct and cfg.get('h2_enabled',True) and not image_parts and not team and not live_browser
-    if use_h2 and harness2_settings(cfg)['mode']=='parallel' and not harness2_jev_profile_id(cfg):
+    use_h2=not direct and cfg.get('h2_enabled') is True and not image_parts and not team and not live_browser
+    if use_h2:
+        try:mode=harness2_settings(cfg)['mode']
+        except (ValueError,TypeError) as exc:raise HTTPException(400,str(exc))
+    if use_h2 and mode=='parallel' and not harness2_jev_profile_id(cfg):
         raise HTTPException(409,'Harness² needs a configured model profile named JEV for its decision maker. Add the JEV profile in Settings; no model request or task will start until it is configured.')
     if len(RUNS)>30:
         for old in [key for key,r in RUNS.items() if r['task'].done()][:-10]:RUNS.pop(old,None)
@@ -935,13 +950,14 @@ async def launch_run(a,*,direct=False):
                 return
             for ref in thread_refs:
                 await emit({'type':'thread_referenced','agent':'McCode','thread_id':ref['id'],'title':ref['title'],'message':f"Linked thread {ref['id'][:8]} ({ref['title'][:50]})"})
-            if image_parts and cfg.get('h2_enabled',True):
+            if image_parts and cfg.get('h2_enabled') is True:
                 await emit({'type':'status','agent':'McCode','phase':'vision','message':'Image request routed through the selected vision model; Harness² multi-trial mode is skipped for this request so the image pixels reach the model.'})
-            if live_browser and cfg.get('h2_enabled',True) and not team:
+            if live_browser and cfg.get('h2_enabled') is True and not team:
                 await emit({'type':'status','agent':'McCode','phase':'browser_routing',
                             'message':'Interactive request routed to the agent with access to the live desktop.'})
+            run_h2=use_h2
             while True:
-                if use_h2 and not needs_live_browser(current_message,messages[:-1]):
+                if run_h2 and not needs_live_browser(current_message,messages[:-1]):
                     final=await run_task(current_cfg,current_message,emit,profile=current_profile,
                                          control=control,history=messages,goal=goal,**team_kwargs)
                     messages.append({'role':'assistant','content':final})
@@ -970,6 +986,8 @@ async def launch_run(a,*,direct=False):
                     chat_queue.restore(item['id']);raise
                 messages.append({'role':'user','content':item['message']})
                 current_message=item['message']
+                # Each queued task starts with the latest saved checkbox state.
+                run_h2=not direct and current_cfg.get('h2_enabled') is True and not image_parts and not team
                 await emit({'type':'queued_message','content':item['message'],'queue_id':item['id']})
                 await emit({'type':'queue_state',**chat_queue.listing(id)})
         except asyncio.CancelledError:
@@ -1083,7 +1101,7 @@ async def queue_list(id:str):return chat_queue.listing(id)
 
 @app.post('/api/chats/{id}/messages')
 async def chat_message(id:str,request:Request):
-    a=await request.json();mode=a.get('mode','queue')
+    a=await request.json();mode=a.get('mode','steer')
     if mode not in ('queue','steer'):raise HTTPException(400,'Mode must be queue or steer')
     chat_record=get_chat(id)
     if not chat_record:raise HTTPException(404,'Chat not found')
@@ -1102,17 +1120,19 @@ async def chat_message(id:str,request:Request):
     try:
         if not active and not pending and not chat_queue.listing(id)['paused']:
             result=await launch_run({'chat_id':id,'message':a['message'],'profile':a.get('profile'),
-                                     'allow_build_output':allow_build_output,'team':a.get('team')})
+                                     'allow_build_output':allow_build_output,'team':a.get('team'),'harness2':a.get('harness2')})
             record_instruction(request,id,result['run_id'])
             return result
-        item=chat_queue.enqueue(id,a['message'],a.get('profile'),'steer' if active and mode=='steer' else 'queue')
+        if mode=='steer' and not active:
+            raise HTTPException(409,'The active run ended. Review pending messages before sending again.')
+        item=chat_queue.enqueue(id,a['message'],a.get('profile'),mode)
     except ValueError as e:raise HTTPException(400,str(e))
     record_instruction(request,id,active[0] if active else '')
     if active:
         run_id,run=active
         if mode=='steer':run['control'].signal()
         await run['emit']({'type':'queue_state',**chat_queue.listing(id)})
-        return {'queued':True,'kind':mode,'id':item,'run_id':run_id,'chat_id':id}
+        return {'queued':mode=='queue','kind':mode,'id':item,'run_id':run_id,'chat_id':id}
     return {'queued':True,'kind':mode,'id':item,'chat_id':id}
 
 @app.post('/api/chats/{id}/queue')

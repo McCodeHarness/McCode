@@ -166,3 +166,56 @@ test('health classes survive the config refresh that rebuilds options',async()=>
  assert.ok(options.includes('profile-up')&&options.includes('profile-down'));
  await context.close();
 });
+
+test('quick model list groups stars, reflects health and supports keyboard selection',async()=>{
+ const page=await browser.newPage({viewport:{width:1366,height:768}});
+ try {
+  await page.addInitScript(()=>localStorage.setItem('mccode-pinned-models-v1',JSON.stringify(['profile-unknown','profile-up'])));
+  await page.goto(baseURL);
+  await page.waitForSelector('#profile option.profile-up',{state:'attached'});
+  assert.equal(await page.textContent('#profileSwitch'),'Models');
+  await page.click('#modelQuick');
+  const read=()=>page.locator('#modelQuickList > *').evaluateAll(rows=>rows.map(r=>r.value||r.tagName));
+  assert.deepEqual(await read(),['profile-up','profile-unknown','HR','profile-down']);
+  const up=page.locator('#modelQuickList [data-health=up]');
+  const down=page.locator('#modelQuickList [data-health=down]');
+  assert.ok(await up.evaluate(r=>Number(getComputedStyle(r).fontWeight)>=700));
+  assert.notEqual(await up.evaluate(r=>getComputedStyle(r).color),await down.evaluate(r=>getComputedStyle(r).color));
+  if(process.env.MODEL_PREVIEW)await page.screenshot({path:process.env.MODEL_PREVIEW,clip:{x:0,y:0,width:1366,height:320}});
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.inputValue('#profile'),'profile-down');
+  assert.equal(await page.textContent('#profileSwitchName'),'Dead Model');
+  assert.equal(await page.getAttribute('#modelDot','class'),'down');
+  await page.click('#profileSwitch');
+  await page.click('#modelSwitchList [data-profile-id="profile-up"] .model-pin');
+  await page.click('#modelSwitchClose');
+  await page.click('#modelQuick');
+  assert.deepEqual(await read(),['profile-unknown','HR','profile-down','profile-up']);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.isVisible('#modelQuickList'),false);
+ } finally {await page.close()}
+});
+
+test('disabled Harness² hides historical trial reports and failures',async()=>{
+ const context=await browser.newContext();
+ try{
+  const page=await context.newPage();
+  await page.route('**/api/config',route=>route.fulfill({json:{...fixtureConfig,h2_enabled:undefined}}));
+  await page.goto(baseURL,{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.querySelector('#profile').value==='profile-up');
+  assert.equal(await page.isChecked('#h2Toggle'),false);
+  const replay=()=>page.evaluate(()=>{
+   restoreProgress([{agent:'h2:old:trial1',type:'agent_done',message:'ContextOverflow'},
+    {agent:'h2',type:'harness2_done',error:'no candidate produced an artifact'}]);
+   return document.querySelectorAll('.h2-trials').length;
+  });
+  assert.equal(await replay(),0);
+  await page.evaluate(()=>document.querySelector('#h2Toggle').click());
+  await page.waitForFunction(()=>!document.querySelector('#h2Toggle').disabled);
+  assert.equal(await replay(),1);
+  await page.evaluate(()=>document.querySelector('#h2Toggle').click());
+  await page.waitForFunction(()=>!document.querySelector('#h2Toggle').disabled);
+  assert.equal(await replay(),0);
+ }finally{await context.close()}
+});
