@@ -6,11 +6,19 @@
 
 **Local and remote. Open and closed models.**
 
-McCode² is a Windows coding workspace. Pick a model, point it at a project, and follow the work from the first prompt through the terminal output and Git diff. Use a local model server or an OpenAI-compatible API. For a second opinion, Harness² can run several attempts on separate copies of your project and have a judge compare the results.
+McCode² brings chat, code editing, terminal sessions, browser automation and bot teams into one Windows workspace. Connect a local model through Ollama, use a hosted API, or bring your own RunPod or Kaggle runtime. Follow each tool call, review the Git diff and check the test output before you commit.
 
-[Install](#install-on-windows) · [Connect a model](#connect-a-model) · [Harness²](#how-harness²-works) · [Feature guide](#feature-guide) · [Troubleshooting](#troubleshooting) · [License](#license)
+**[Download the Windows installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64.msi)** · [Portable ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64-portable.zip) · [Release notes and checksums](https://github.com/McCodeHarness/McCode/releases/tag/v1.0.3)
+
+[Install](#install-on-windows) · [Connect a model](#connect-a-model) · [Harness²](#how-harness²-works) · [Feature guide](#feature-guide) · [In development](#in-development) · [Troubleshooting](#troubleshooting) · [License](#license)
 
 [Local files](#search-edit-and-restore-local-files) · [File Scout](#file-scout) · [Tor Browser](#tor-browser) · [VoiceStudio](#voicestudio-and-dictation) · [OpenPGP](#openpgp-notepad) · [Security review](#three-review-tools) · [Devices](#pair-and-manage-other-devices)
+
+### Using v1.0.3
+
+- **Switch models mid-project.** The context meter uses the selected profile’s context window and accounts for the response allowance separately. A large estimate no longer makes you confirm every send. The provider still enforces its own limits.
+- **Steer a running task.** Send a correction with Enter. Use **Queue** when the next request should wait until the current task ends.
+- **Choose when to run trials.** Harness² starts unchecked. Enable **Use ²** to run parallel attempts and compare their results. Leave it unchecked for ordinary chat without the trial report.
 
 ## Install on Windows
 
@@ -356,6 +364,58 @@ For providers with an `api_key_env` field, use the named environment variable or
 | Requests wait or return 429 | Review the provider's minimum interval, rate-limit cooldown and quota. Pause queued work before retrying. |
 | Parallel mode will not start | Verify the `JEV` profile and its provider. Use single-agent mode while configuring the judge. |
 | The browser tool cannot start | Install Chromium using the same virtual environment as McCode. For embedded controls, launch the desktop shell. |
+
+## In development
+
+> **These features are being tested separately.** The v1.0.3 downloads and the current public source do not include them. The names and workflows below may change before release.
+
+### Show Me
+
+Record how a feature should work by performing the steps once. For example, open a local test site, click **Add teammate**, enter a sample name, send the invitation and check that **Invite sent** appears.
+
+That recording can become a Playwright test, a guided demo or a set of screenshots for a bug report. Replay it at phone and desktop widths to find the first step that breaks. Redact sensitive areas before sharing screenshots. Replay performs real actions on the selected test server, so use disposable accounts and sample data.
+
+### Bot missions
+
+Split a job into dependent steps and assign each step to a bot. Run independent steps together, pause for review, retry a failed step or branch the mission to try another approach. The Linux guest belongs to the bots. A new install action lets them add Alpine packages inside that guest. In testing, a bot installed `jq` and `tree` and used them again after a guest restart.
+
+### Video tools
+
+- **Director** generates short shots locally with Wan 2.1. Arrange up to 20 shots within a one-minute timeline, reuse completed shots, add captions and audio, and export with FFmpeg. Source frames are smaller than 1080p and are upscaled for delivery. CPU generation can take many minutes per shot.
+- **Presenter** edits footage you have permission to use. Trim a take, normalize its audio, add a gentle camera push, cut to a product image and finish with a branded card. The vertical export is 1080 × 1920 at 24 fps.
+- **GPU kit** packages a portrait, WAV recording and performance directions for a separate LTX rendering environment. It requires compatible hardware and model files. Full GPU rendering and presenter realism are still unverified.
+
+### Workbench directory
+
+The development build includes 100 tools. Search by task, pin favorites or open the Workbench with **Ctrl+Shift+J**.
+
+<details>
+<summary>Browse all 100 tools by task</summary>
+
+| Task | Tools |
+| --- | --- |
+| Conversation review | Fault lines, Promise escrow, Counterfactual cut, Intent drift compass, Question half-life |
+| Context planning | Message packer, Duplicate detector, Capacity planner, Semantic chunker, Chat distiller |
+| Project planning | Dependency DAG planner, Monte Carlo forecaster, Sprint capacity assigner, Weighted feature priorities, Residual risk register |
+| API contracts | Contract comparison, TypeScript client, Schema inference, Payload validator, Boundary fixtures |
+| Cross-chat analysis | Parallel universe merge, Translation stone, Blindspot exchange, Failure fingerprint donor, Unfinished bridges |
+| Logs and traces | Log Explorer, Template Diff, Trace Waterfall, Stack Triage, SLO Budget |
+| Test design and coverage | Pairwise designer, State planner, JUnit explorer, LCOV explorer, Snapshot scrubber |
+| Visual design | Eyedropper & contrast matrix, Token dependency editor, Responsive grid simulator, Fluid type scale, Cascade specificity debugger |
+| Bot missions | Mission builder, Flight control, Review inbox, Repair queue, Branch a mission |
+| Bot assignment | Task router, Team optimizer, Bus factor simulator, Queue balancer, Model diversity |
+| Team workflows | File ownership split, Contract-first build, Reproduce-first bug hunt, Blind estimation gate, Locale consistency factory |
+| Bot training | Qualification exams, Instruction A/B tests, Capability passport, Cross-training ladder, Feedback loop |
+| Bot recovery | Failure clusters, Abandoned rescue, Handoff surgeon, Regression watch, Result verification |
+| Recording and replay | Show Me recorder, Take editor, Live replay, Viewport matrix, Frame redaction |
+| Interactive demos | Screenshot tour, Practice simulator, Path branching demo, Timed stage show, Visual field manual |
+| Browser tests | Playwright compiler, Variant matrix, Differential replay, Repro minimizer, Accessibility twin |
+| User journeys | Route atlas, Journey synthesizer, Fork cost profiler, Interaction refactoring, Coverage cartographer |
+| Visual review | Screenshot redlining brief, Screenshot wireframer, Motion contract editor, Responsive contradiction explorer, Region frame compare |
+| Code from recordings | State machine, Progressive form, React component, CLI compiler, Conversational twin |
+| Product storytelling | Decision comic, Mute test kit, Find-the-bug simulator, Proof release notes, Rehearsal teleprompter |
+
+</details>
 
 ## Building the Windows packages
 
