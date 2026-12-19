@@ -4,7 +4,7 @@ import msilib as m, msilib.schema as schema, msilib.sequence as sequence
 import hashlib, sys, zipfile, re
 root, out = map(lambda p: Path(p).resolve(), sys.argv[1:])
 out.mkdir(exist_ok=True)
-base = "McCode-1.0.3-windows-x64"
+base = "McCode-1.1.0-windows-x64"
 msi = out / (base + ".msi")
 portable = out / (base + "-portable.zip")
 files = []
@@ -22,7 +22,7 @@ for path in sorted(root.rglob("*")):
         continue
     files.append(rel)
 assert len(files)<32000 and Path("McCode.exe") in files
-db=m.init_database(str(msi),schema,"McCode²",m.gen_uuid(),"1.0.3","McCodeHarness")
+db=m.init_database(str(msi),schema,"McCode²",m.gen_uuid(),"1.1.0","McCodeHarness")
 def add(table,*rows):
     m.add_data(db,table,rows)
 summary=db.GetSummaryInformation(5)

@@ -104,3 +104,15 @@ def test_qwen_schema_budget_and_discovery(tmp_path,monkeypatch):
         return {'role':'assistant','content':'OK'},{}
     monkeypatch.setattr(agent,'completion',model)
     asyncio.run(agent.run_agent(cfg,[{'role':'user','content':'Inspect the project files'}],silent))
+
+
+def test_every_native_feature_guide_is_directly_discoverable():
+    menu=tool_directory.Directory([],{},'')
+    names=['innovation-'+str(i) for i in range(1,101)]
+    for prefix in ['thread','budget','delivery','contract','resonance','logs','testing','design','missions','routing','protocol','training','recovery','recorder','playable','proofcode','storymap','scenepatch','fabric','remix']:
+        names += [prefix+'-'+str(i) for i in range(1,6)]
+    assert len(names)==200
+    for name in names:
+        result=menu.select(name)
+        assert result.get('guide')==name,name
+        assert len(result.get('instructions',''))>100,name

@@ -4,7 +4,7 @@ import httpx,pytest
 from tools.file_crawler.google_connect import GoogleConnect
 
 class Manager:
-    def __init__(self,path):self.data=path;self.config={'google_account':'user@example.invalid'}
+    def __init__(self,path):self.data=path;self.config={'google_account':'owner@example.com'}
 
 def test_pending_oauth_state_survives_service_restart_encrypted(tmp_path):
     client=tmp_path/'client.json'
@@ -22,7 +22,7 @@ def test_wrong_google_account_cannot_create_a_sheet(tmp_path,monkeypatch):
     from tools.file_crawler import google_connect
     manager=Manager(tmp_path);connection=GoogleConnect(manager)
     flow=SimpleNamespace(fetch_token=lambda **kwargs:None,credentials=SimpleNamespace(token='fixture-token'))
-    connection.pending={'fixture-state':{'flow':flow,'expires':time.monotonic()+60,'account':'user@example.invalid'}}
+    connection.pending={'fixture-state':{'flow':flow,'expires':time.monotonic()+60,'account':'owner@example.com'}}
     requests=[];original=httpx.AsyncClient
     def handler(request):
         requests.append(request)

@@ -38,6 +38,8 @@ def serve():
 
 
 def main():
+    from mccode.elevation import require_admin
+    require_admin()
     try:
         from mccode.process_guard import arm
         arm()

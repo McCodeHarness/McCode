@@ -1,5 +1,5 @@
 # firebase
 
-Firebase tooling bound to the selected project — hosting, Firestore, Auth, Functions, Storage, emulators, deploys.
+Firebase tooling for the configured project — hosting, Firestore, Auth, Functions, Storage, emulators, deploys.
 
-Use for anything Firebase in configured. Deploys and destructive Firebase operations are real-world actions: confirm intent with the user first.
+Use for Firebase work in the configured project. Deploys and destructive Firebase operations are real-world actions: confirm intent with the user first.

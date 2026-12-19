@@ -69,6 +69,57 @@ def _patch_common_runtime(monkeypatch):
     monkeypatch.setattr('mccode.backups.snapshot', lambda *args, **kwargs: None)
 
 
+def _install_private_solver(monkeypatch):
+    """Install a deterministic external-CLI solver through the generic private hook."""
+    import types
+    from mccode import private_solver
+
+    solver = types.SimpleNamespace(
+        PROFILE='private-cli-profile',
+        PROVIDER='private-cli-provider',
+    )
+
+    def selected(cfg, profile):
+        return (profile or cfg.get('default_profile')) == solver.PROFILE
+
+    def add_profile(cfg):
+        if not any(item['id'] == solver.PROVIDER for item in cfg['providers']):
+            cfg['providers'].append({'id': solver.PROVIDER, 'name': 'Private CLI', 'base_url': 'http://127.0.0.1:5123', 'api_key': ''})
+        if not any(item['id'] == solver.PROFILE for item in cfg['profiles']):
+            cfg['profiles'].append({'id': solver.PROFILE, 'provider': solver.PROVIDER, 'model': 'private-cli', 'max_tokens': 512})
+        return cfg
+
+    def manager_cli_error():
+        return ('The private CLI profile cannot invoke McCode roster delegation. '
+                'Configure a McCode API model profile for the manager.')
+
+    def worker_visibility_note():
+        return ' (not delegable: private CLI bypasses McCode tool dispatch, so roster restrictions cannot be enforced)'
+
+    async def solve(workspace, prompt, **kwargs):
+        return 'private solver answer'
+
+    async def run(cfg, history, emit, name):
+        if isinstance(cfg.get('_roster_manager'), dict) and not cfg.get('_roster_delegation_disabled'):
+            raise ValueError(manager_cli_error())
+        if isinstance(cfg.get('_roster_bot'), dict):
+            bot = cfg['_roster_bot'].get('name') or 'unnamed'
+            raise ValueError(f"Roster worker {bot!r} cannot use the private CLI profile; restrictions cannot be enforced. Failing closed.")
+        prompt = chr(10).join(str(m.get('content', '')) for m in history if m.get('role') in ('user', 'assistant'))
+        result = await solver.solve(cfg['workspace'], prompt)
+        history.append({'role': 'assistant', 'content': result})
+        return result
+
+    solver.selected = selected
+    solver.add_profile = add_profile
+    solver.manager_cli_error = manager_cli_error
+    solver.worker_visibility_note = worker_visibility_note
+    solver.solve = solve
+    solver.run = run
+    monkeypatch.setattr(private_solver, 'module', lambda: solver)
+    return solver
+
+
 def test_top_level_harness_trial_manager_delegates_to_named_roster_bot_in_trial_workspace(monkeypatch):
     conn = _conn_with_roster()
     bot_roster.create_bot(
@@ -557,3 +608,104 @@ def test_harness_parallel_cycle_uses_manager_profile_for_solver_trials(monkeypat
     assert 'nothing was adopted' in result
     assert captured['solver_profile'] == 'manager-model'
     assert captured['team_active'] is True
+
+def test_team_activation_rejects_private_cli_manager_before_execution(monkeypatch, tmp_path):
+    solver = _install_private_solver(monkeypatch)
+
+    conn = sqlite3.connect(':memory:')
+    conn.row_factory = sqlite3.Row
+    bot_roster.init_schema(conn)
+    cfg = solver.add_profile(_base_cfg()) | {'workspace': str(tmp_path)}
+    bot_roster.create_bot(
+        conn, 'Manager', solver.PROFILE, role='coordinator',
+        instructions='Delegate bounded work.', is_manager=True)
+    _install_roster_db(monkeypatch, conn)
+    solve_calls = []
+
+    async def fake_solve(workspace, prompt, **kwargs):
+        solve_calls.append(prompt)
+        return 'private manager should never start'
+
+    solver.solve = fake_solve
+
+    async def emit(event):
+        pass
+
+    with pytest.raises(ValueError, match='cannot invoke McCode roster delegation'):
+        asyncio.run(run_agent(cfg, [{'role': 'user', 'content': 'lead the team'}], emit,
+                              profile='other-model', team=True))
+    assert solve_calls == []
+
+
+def test_private_cli_roster_worker_fails_closed_instead_of_bypassing_restrictions(monkeypatch, tmp_path):
+    solver = _install_private_solver(monkeypatch)
+
+    conn = _conn_with_roster()
+    bot_roster.create_bot(
+        conn, 'Researcher', solver.PROFILE, role='research specialist',
+        instructions='Inspect only what the manager assigns.',
+        allowed_builtin_tools=['read_file'], allowed_mcp_servers=[])
+    _install_roster_db(monkeypatch, conn)
+    _patch_common_runtime(monkeypatch)
+    cfg = solver.add_profile(_base_cfg()) | {'workspace': str(tmp_path)}
+    solve_calls = []
+
+    async def fake_solve(workspace, prompt, **kwargs):
+        solve_calls.append(prompt)
+        return 'private worker should never start'
+
+    async def fake_completion(cfg, profile, messages, tools=None, on_delta=None, on_error=None):
+        if not any(m.get('role') == 'tool' for m in messages):
+            return _message('', [_call('private-worker', 'subagent', {'name': 'Researcher', 'task': 'inspect'})])
+        return _message('manager finished after closed failure')
+
+    solver.solve = fake_solve
+    monkeypatch.setattr(agent_mod, 'completion', fake_completion)
+    events = []
+
+    async def emit(event):
+        events.append(event)
+
+    result = asyncio.run(run_agent(cfg, [{'role': 'user', 'content': 'coordinate'}], emit,
+                                 profile='other-model', team=True))
+
+    assert result == 'manager finished after closed failure'
+    assert solve_calls == []
+    starts = [e for e in events if e.get('type') == 'agent_start']
+    dones = [e for e in events if e.get('type') == 'agent_done']
+    assert len(starts) == 1
+    assert dones and dones[-1]['state'] == 'failed'
+    results = [e for e in events if e.get('type') == 'tool_result' and e.get('id') == 'private-worker']
+    assert results
+    error = str(results[0]['result']).lower()
+    assert 'cannot use the private cli profile' in error
+    assert 'cannot be enforced' in error
+    assert 'failing closed' in error
+
+
+def test_ordinary_private_cli_chat_still_runs_outside_team_scope(monkeypatch, tmp_path):
+    solver = _install_private_solver(monkeypatch)
+
+    def broken_db():
+        raise RuntimeError('ordinary private CLI chat must not consult the roster')
+
+    monkeypatch.setattr('mccode.store.db', broken_db)
+    cfg = solver.add_profile(_base_cfg()) | {'workspace': str(tmp_path)}
+    prompts = []
+
+    async def fake_solve(workspace, prompt, **kwargs):
+        prompts.append(prompt)
+        return 'ordinary private solver answer'
+
+    solver.solve = fake_solve
+
+    async def emit(event):
+        pass
+
+    result = asyncio.run(run_agent(cfg, [{'role': 'user', 'content': 'ordinary private solver request'}], emit,
+                                 profile=solver.PROFILE))
+
+    assert result == 'ordinary private solver answer'
+    assert len(prompts) == 1
+    assert 'ordinary private solver request' in prompts[0]
+    assert 'Persistent roster manager identity' not in prompts[0]

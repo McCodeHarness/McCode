@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from mccode import agent, chat_queue, mobile, store
+from mccode import agent, chat_queue, mobile, private_solver, store
 from mccode import server
 
 
@@ -368,9 +368,15 @@ def test_team_activation_requires_a_designated_manager_before_chat_creation(synt
     assert not synthetic.harness.h2_calls
 
 
-def test_team_activation_rejects_unconfigured_manager_before_chat_creation(synthetic):
+def test_team_activation_rejects_private_cli_manager_before_chat_creation(synthetic, monkeypatch):
+    import types
+
+    solver = types.SimpleNamespace(PROFILE='private-cli-profile')
+    solver.manager_cli_error = lambda: ('The private CLI profile cannot manage the roster. '
+                                        'Configure a McCode API model profile for the manager.')
+    monkeypatch.setattr(private_solver, 'module', lambda: solver)
     manager = dict(synthetic.manager)
-    manager['model_profile_id'] = 'unconfigured-test-model'
+    manager['model_profile_id'] = solver.PROFILE
     synthetic.cfg['_roster_snapshot'] = {'bots': [manager], 'manager': manager}
 
     with pytest.raises(HTTPException) as raised:
@@ -378,7 +384,8 @@ def test_team_activation_rejects_unconfigured_manager_before_chat_creation(synth
 
     assert raised.value.status_code == 400
     detail = str(raised.value.detail)
-    assert 'valid configured model profile' in detail
+    assert 'private CLI' in detail
+    assert 'Configure a McCode API model profile for the manager' in detail
     assert server.get_chat('chat-under-test') is None
     assert not synthetic.harness.agent_calls
     assert not synthetic.harness.h2_calls

@@ -99,7 +99,9 @@ def test_start_availability_check_uses_shared_resolver(runtime, monkeypatch):
     monkeypatch.setattr(runtime, '_ssh', unexpected_ssh)
     monkeypatch.setattr(runtime.shutil, 'which', lambda name: 'path-ssh.exe')
     monkeypatch.setattr(runtime, '_ssh_executable', lambda: None)
+    installs=[]
+    monkeypatch.setattr(runtime, '_install_client', lambda: installs.append(True))
 
     with pytest.raises(RuntimeError, match='OpenSSH client is unavailable'):
         asyncio.run(runtime.start())
-
+    assert installs==[True]

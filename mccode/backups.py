@@ -98,7 +98,7 @@ VERSIONS = 'versions'
 INDEX = 'index.json'
 VERSION_LIMIT = 50
 _EXCLUDE = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', 'dist',
-            'build', 'data', '.pytest_cache', 'reference', DIR}
+            'build', 'data', '.pytest_cache', 'reference', '.mccode', DIR}
 # Bursts of run_agent completions (subagents, Harness² sessions) share a
 # workspace — collapse their end-of-run snapshots instead of rescanning each.
 _SNAPSHOT_GAP = 15

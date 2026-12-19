@@ -45,7 +45,7 @@ class Directory:
         if re.search(r'\b(?:delegate|subagent|parallel)\b',text,re.I):
             self.selected.add('subagent')
         if 'goal_done' in available:
-            self.selected.add('goal_done')
+            self.selected.update(('goal_done','persistent_rest'))
         self.selected.intersection_update(available)
         self.inspected=self.reminded=False
         self.desktop=desktop_task(text) and ('computer' in available or 'computer-use' in self.servers)
@@ -64,11 +64,16 @@ class Directory:
             target='computer' if 'computer' in self.schemas else 'computer-use'
             hint+=f'\nWindows UI task: first request tool_instructions(name="{target}"). Inspect, act and verify through computer use. Release when finished.'
         if 'open_panel' in self.schemas:hint+=' open_panel selects McCode features, including PGP, File Scout and settings.'
+        if not self.restricted:
+            hint+=' UI guides via tool_instructions(name): workbench (project and chat tools), innovations (creation, evidence and design), desktop_features (PC Assist, PID, persist, bots and device setup). For a task-specific feature guide, request its exact id such as budget-1 or innovation-1.'
         return hint
 
     def select(self,name):
         if name=='catalog':return {'tools':list(self.schemas),'servers':self.servers}
         if name=='computer-use' and 'computer' in self.schemas:name='computer'
+        if not self.restricted and (name in ('desktop_features','workbench','innovations') or name.startswith(('wb_','hub_')) or re.fullmatch(r'[a-z]+(?:-[a-z]+)*-\d+',name)):
+            guide=read_guide(name)
+            if guide:return {'guide':name,'source':'ToolUse.md','instructions':guide}
         schema=self.schemas.get(name)
         if not schema:return {'error':f'Tool {name!r} is not available in this session.'}
         self.selected.add(name)

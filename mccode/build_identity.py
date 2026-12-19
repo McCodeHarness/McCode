@@ -26,10 +26,15 @@ def _inputs(root):
         paths.extend(path for path in (mccode/'guides').glob('*/ToolUse.md') if path.is_file())
     if web.is_dir():
         paths.extend(path for path in web.rglob('*') if path.is_file())
-    spec = root / 'McCodeApp.spec'
-    if spec.is_file():
-        paths.append(spec)
-    return sorted(paths, key=lambda path: str(path).lower())
+    file_crawler = root / 'tools' / 'file_crawler'
+    if file_crawler.is_dir():
+        paths.extend(path for path in file_crawler.rglob('*')
+                     if path.is_file() and '__pycache__' not in path.parts and path.suffix != '.pyc')
+    for name in ('McCodeApp.spec', 'Resolve-McCodePython.ps1', 'Start-File-Scout.ps1', 'requirements.txt'):
+        path = root / name
+        if path.is_file():
+            paths.append(path)
+    return sorted(paths, key=lambda path: str(path).upper())
 
 
 def source_fingerprint(root=ROOT):

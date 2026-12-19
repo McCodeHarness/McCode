@@ -1,4 +1,3 @@
-import asyncio
 """Native McCode window: chat workspace plus a real embedded Chromium browser."""
 import os,sys,json,time,subprocess,urllib.request,urllib.parse
 from pathlib import Path
@@ -133,8 +132,8 @@ class VoiceStudioStartup(QRunnable):
 
 class CrawlerStartup(QRunnable):
     """Launch File Scout once and wait without blocking the desktop UI."""
-    def __init__(self,timeout=600):
-        super().__init__();self.timeout=timeout;self.signals=PollSignals()
+    def __init__(self,script,timeout=600):
+        super().__init__();self.script=Path(script);self.timeout=timeout;self.signals=PollSignals()
     @staticmethod
     def ready():
         try:
@@ -145,12 +144,8 @@ class CrawlerStartup(QRunnable):
         result={'ready':False}
         try:
             if not self.ready():
-                from .crawler_tool import ensure_service
-                import httpx
-                async def start_service():
-                    async with httpx.AsyncClient(timeout=4) as client:
-                        await ensure_service(client)
-                asyncio.run(start_service())
+                from .crawler_tool import start_worker
+                start_worker()
             deadline=time.monotonic()+self.timeout
             while time.monotonic()<deadline:
                 if self.ready():result={'ready':True};break
@@ -242,12 +237,40 @@ class Window(QMainWindow):
         self.new_tab(BASE+'/browser-home');self.hide_right_column()
         toolbar=self.addToolBar('McCode²');toolbar.setMovable(False)
         menu=QAction('☰',self);menu.setToolTip('Open navigation');menu.triggered.connect(lambda:self.chat.page().runJavaScript("document.querySelector('#menuBtn').click()"));toolbar.addAction(menu)
+        from . import onboarding
+        more=QToolButton()
+        more.setText('Tools')
+        more.setToolTip('Find files, work with audio, manage devices and protect messages')
+        more.setPopupMode(QToolButton.InstantPopup)
+        actions=QMenu(more)
+        more.setMenu(actions)
+        toolbar.addWidget(more)
+        tips={'Bots':'Create helpers and give them assignments','Browser':'Browse a website beside your chat',
+              'PC Assist':'Ask for on-screen guidance or allow the model to act for you',
+              r'Encrypt\Decrypt':'Protect or unlock a message with a password or a key',
+              'Crawler':'Find files across folders and drives','Decompile':'Inspect how a compiled app is put together',
+              'CyberSecurity':'Review your project for security issues','Voice Studio':'Turn text into speech and manage voices'}
+        actions.setToolTipsVisible(True)
         def add_chip(title, callback):
             action = QAction(title, self)
             action.setObjectName('McCode' + title.replace(' ', ''))
             action.triggered.connect(lambda checked=False: callback())
-            toolbar.addAction(action)
+            action.setToolTip(tips.get(title,title))
+            (toolbar if title in ('PC Assist','Bots','Browser') else actions).addAction(action)
+        actions.addAction('Connect devices…', lambda: onboarding.launch(self)).setToolTip('Pair a phone or connect another computer')
+        actions.addSeparator()
 
+        from .assist_host import AssistHost
+        self.pc_assist=AssistHost(self)
+        add_chip('PC Assist',self.pc_assist.toggle)
+        from .pid_overlay import IdentifyPID
+        self.pid_overlay=IdentifyPID(self,self.send_window_reference)
+        self.identify_pid=QAction('Identify PID',self)
+        self.identify_pid.setCheckable(True)
+        self.identify_pid.setToolTip('Show PID badges on Windows applications. Click a badge to send the title, app, PID and HWND to the current model. Grouped buttons open a picker.')
+        self.identify_pid.toggled.connect(self.pid_overlay.toggle)
+        actions.addAction(self.identify_pid)
+        QApplication.instance().aboutToQuit.connect(lambda:self.pid_overlay.toggle(False))
         add_chip('Bots', lambda: self.open_workspace_panel('botsBtn'))
         add_chip('Browser', self.show_browser)
         tor_action = QAction('Tor Browser', self)
@@ -562,7 +585,7 @@ class Window(QMainWindow):
         self.crawler_view.setHtml(self._tool_status_html('Starting Crawler','Starting File Scout in the background. McCode will keep checking until it is ready.'))
         self.statusBar().showMessage('Starting Crawler · waiting for File Scout…')
         if not self.crawler_start_pending:
-            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup();self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
+            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup(ROOT/'Start-File-Scout.ps1');self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
         return self.crawler_view
     def crawler_start_finished(self,result):
         self.crawler_start_pending=False;self.crawler_ready=bool(result.get('ready'))
@@ -573,7 +596,7 @@ class Window(QMainWindow):
     def open_voicestudio(self):
         url=(config().get('voicestudio') or {}).get('url') or voicestudio.DEFAULT_URL
         self.show_right_tool(self.voice_view)
-        self.voice_view.setHtml(self._tool_status_html('Connecting to Voice Studio','Checking the speech service. The first local launch downloads and installs VoiceStudio (175 MB) if missing. Backend and model setup can take several minutes.'))
+        self.voice_view.setHtml(self._tool_status_html('Connecting to Voice Studio','Checking its local speech service. McCode will open the embedded studio when it is ready.'))
         self.statusBar().showMessage('Starting Voice Studio · checking its local speech service…')
         if not self.voice_start_pending:
             self.voice_start_pending=True
@@ -670,12 +693,32 @@ class Window(QMainWindow):
                 except Exception as exc:self.post('/api/desktop/result',{'id':cmd['id'],'error':str(exc)})
         except Exception:pass
 
+    def send_window_reference(self,text):
+        url=self.chat.url()
+        if url.scheme()!='http' or url.host()!='127.0.0.1' or url.port()!=5123 or url.path()!='/':
+            self.statusBar().showMessage('Open the McCode chat before sending a window reference.',5000)
+            return
+        script="if(location.origin==="+json.dumps(BASE)+" && location.pathname==='/')window.mcIdentifyPID?.("+json.dumps(text)+")"
+        self.chat.page().runJavaScript(script)
+        if self.isMinimized():self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self,event):
+        wizard=getattr(self,'_onboarding_wizard',None)
+        if wizard and wizard.job is not None:
+            event.ignore()
+            self.statusBar().showMessage('Wait for device setup to finish before closing.',5000)
+            return
+        self.pc_assist.shutdown()
+        self.pid_overlay.toggle(False)
         self.tor_float.hide()
         self.tor_panel.shutdown()
         super().closeEvent(event)
 
 def main():
+    from mccode.elevation import require_admin
+    require_admin()
     from .process_guard import arm
     arm()
     try:
@@ -694,6 +737,12 @@ def main():
     def activate():
         connection=local_server.nextPendingConnection();connection.close();window.showNormal();window.raise_();window.activateWindow()
     local_server.newConnection.connect(activate)
-    window.show();sys.exit(app.exec())
+    window.show()
+    from PySide6.QtCore import QSettings
+    from . import onboarding
+    if not QSettings('McCode2','DeviceSetup').value('done',False,type=bool):
+        QTimer.singleShot(1100,lambda:onboarding.launch(window))
+    sys.exit(app.exec())
 
 if __name__=='__main__':main()
+

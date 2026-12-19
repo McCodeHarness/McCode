@@ -5,7 +5,7 @@ using System.Windows.Forms;
 using System.Reflection;
 [assembly: AssemblyTitle("McCode²")]
 [assembly: AssemblyCompany("McCodeHarness")]
-[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 class Launcher {
     [STAThread]
     static int Main(string[] args) {

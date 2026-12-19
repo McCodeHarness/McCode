@@ -1,0 +1,30 @@
+body.tidy-ui .composer-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+body.tidy-ui .composer-left{flex:1 1 auto;gap:5px;min-width:0;align-items:center}
+body.tidy-ui .tidy-has-composer-more .composer-right{margin-left:auto}
+body.tidy-ui main>header{justify-content:flex-start;gap:8px}
+body.tidy-ui main>header .header-right{margin-left:auto}
+body.tidy-ui .composer-bar .switch-check{white-space:nowrap}
+@media(max-width:760px){
+body.tidy-ui main>header{padding:6px 10px;row-gap:6px;min-height:0}
+body.tidy-ui .composer-bar{row-gap:5px;padding:4px 6px 7px}
+body.tidy-ui .composer-bar .composer-left{flex:1 0 100%;row-gap:5px;align-content:start}
+body.tidy-ui .composer-bar .switch-check,body.tidy-ui .composer-bar button{padding:4px 7px;min-height:31px}
+body.tidy-ui .composer #prompt{min-height:55px;height:65px}
+body.tidy-ui .composer-left>.switch-check{margin:0}
+body.tidy-ui .composer-left{display:flex;flex-wrap:wrap;justify-content:flex-start;min-height:0}
+body.tidy-ui .head-right-row{gap:5px;align-items:center}
+body.tidy-ui .composer-bar .composer-right{gap:4px}
+body.tidy-ui .composer-bar .tidy-more{margin:0}
+}
+
+/* Native tool workspace: tools replace the chat column instead of floating over it. */
+#toolWorkspace{flex:1 1 auto;min-height:0;width:100%;border-top:1px solid #3b2a42;background:#1a1320}
+#toolWorkspace[hidden]{display:none!important}
+body.tool-workspace-open #conversation,
+body.tool-workspace-open main>footer{display:none!important}
+body.tool-workspace-open main{overflow:hidden}
+@media(min-width:1201px){
+body.tool-workspace-open{grid-template-columns:var(--sidebar-width) minmax(420px,1fr) 0}
+body.tool-workspace-open.sidebar-collapsed{grid-template-columns:0 minmax(420px,1fr) 0}
+body.tool-workspace-open #activity,body.tool-workspace-open #activityExpand{display:none!important}
+}

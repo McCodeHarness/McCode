@@ -23,11 +23,11 @@ def test_phone_pairing_persists_without_changing_model_config(tmp_path,monkeypat
 
 def test_iis_subpath_assets_and_pairing(tmp_path,monkeypatch):
     monkeypatch.setattr(store,'DATA',tmp_path)
-    cfg=mobile.settings();cfg['public_url']='https://aicryptosniper.com/McCode/';mobile.save(cfg)
+    cfg=mobile.settings();cfg['public_url']='https://desktop.example.com/McCode/';mobile.save(cfg)
     with TestClient(mobile.create_app()) as client:
         paired=client.post('/McCode/pair',json={'token':cfg['token']})
         assert paired.status_code==200
-        page=client.get('/McCode/',headers={'Origin':'https://aicryptosniper.com'})
+        page=client.get('/McCode/',headers={'Origin':'https://desktop.example.com'})
         assert page.status_code==200
         assert '/McCode/static/app.js' in page.text
         assert 'window.MCCODE_PHONE_PREFIX="/McCode"' in page.text

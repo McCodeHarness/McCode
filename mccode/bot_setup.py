@@ -69,7 +69,10 @@ def ensure(root):
         native = Path(os.environ['SystemRoot']) / 'System32/OpenSSH/ssh-keygen.exe'
         keygen = str(native) if native.is_file() else shutil.which('ssh-keygen.exe')
         if not keygen:
-            raise RuntimeError('Enable Windows OpenSSH Client and retry bot computer setup.')
+            from .runtime_setup import ssh_client
+            ssh_client()
+            if not native.is_file():raise RuntimeError('OpenSSH key generation is unavailable after Windows setup.')
+            keygen=str(native)
         root.parent.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(root.parent).free < provision.MIN_FREE_BYTES:
             raise RuntimeError('Free at least 8 GiB before setting up the bot computer.')

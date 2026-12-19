@@ -40,6 +40,7 @@ def is_scratch(path):
 DEFAULT = {'h2_enabled': False, 'providers': [], 'default_profile': '', 'profiles': [], 'mcp_servers': {}, 'workspace': SCRATCH, 'max_tokens': 16384, 'context_chars': 160000}
 
 def config():
+    from .private_solver import add_profile
     p = DATA / 'config.json'
     backup = DATA / 'config.backup.json'
     try:
@@ -64,7 +65,7 @@ def config():
         env_name = provider.get('api_key_env')
         if env_name and os.environ.get(env_name):
             provider['api_key'] = os.environ[env_name]
-    return merged
+    return add_profile(merged)
 
 def save_config(value):
     # Keep environment-backed provider settings portable between machines.
@@ -96,7 +97,9 @@ def db():
     c.row_factory = sqlite3.Row
     c.execute('PRAGMA journal_mode=WAL')
     c.execute('PRAGMA busy_timeout=5000')
+    c.execute('CREATE TABLE IF NOT EXISTS working_context(chat_id TEXT PRIMARY KEY,message_count INTEGER,prefix_hash TEXT,active TEXT)')
     c.executescript('CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,title TEXT,messages TEXT,updated TEXT DEFAULT CURRENT_TIMESTAMP); CREATE TABLE IF NOT EXISTS memory(key TEXT PRIMARY KEY,value TEXT); CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id TEXT,run_id TEXT,event TEXT); CREATE INDEX IF NOT EXISTS events_chat_id_id ON events(chat_id,id);')
+    c.execute('CREATE TRIGGER IF NOT EXISTS clean_working_context AFTER DELETE ON chats BEGIN DELETE FROM working_context WHERE chat_id=OLD.id; END')
     from .bot_roster import init_schema
     init_schema(c)
     from .team_assignments import init_schema as init_assignment_schema
@@ -138,8 +141,19 @@ def log_event(chat_id,run_id,event):
     stored.setdefault('timestamp', datetime.now(timezone.utc).isoformat())
     with db() as c:c.execute('INSERT INTO events(chat_id,run_id,event) VALUES(?,?,?)',(chat_id,run_id,json.dumps(stored)))
 
-def chat_events(chat_id):
-    with db() as c:return [json.loads(r['event']) for r in c.execute('SELECT event FROM events WHERE chat_id=? ORDER BY id',(chat_id,))]
+def chat_events(chat_id, limit=300):
+    """Return stored activity events, newest-bounded by default.
+
+    The events table is a durable audit log and may span months of use. Chat
+    restoration only needs recent progress/error context; loading the entire
+    table into memory can make long-running installations appear to leak RAM.
+    """
+    with db() as c:
+        if limit is None:
+            rows=c.execute('SELECT event FROM events WHERE chat_id=? ORDER BY id',(chat_id,)).fetchall()
+        else:
+            rows=c.execute('SELECT event FROM (SELECT id,event FROM events WHERE chat_id=? ORDER BY id DESC LIMIT ?) ORDER BY id',(chat_id,max(1,int(limit)))).fetchall()
+        return [json.loads(r['event']) for r in rows]
 
 TODOS_FILE=DATA/'todos.json'
 

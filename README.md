@@ -8,19 +8,18 @@
 
 McCode² brings chat, code editing, terminal sessions, browser automation and bot teams into one Windows workspace. Connect a local model through Ollama, use a hosted API, or bring your own RunPod or Kaggle runtime. Follow each tool call, review the Git diff and check the test output before you commit.
 
-**[Download the Windows installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64.msi)** · [Portable ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64-portable.zip) · [Release notes and checksums](https://github.com/McCodeHarness/McCode/releases/tag/v1.0.3)
+**[Download the Windows installer](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/McCode-1.1.0-windows-x64.msi)** · [Portable ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/McCode-1.1.0-windows-x64-portable.zip) · [Release notes and checksums](https://github.com/McCodeHarness/McCode/releases/tag/v1.1.0)
 
-[Install](#install-on-windows) · [Connect a model](#connect-a-model) · [Harness²](#how-harness²-works) · [Feature guide](#feature-guide) · [In development](#in-development) · [200-feature preview](#the-200-feature-preview) · [Troubleshooting](#troubleshooting) · [License](#license)
+[Install](#install-on-windows) · [Connect a model](#connect-a-model) · [Harness²](#how-harness²-works) · [Feature guide](#feature-guide) · [Tool catalog](#complete-tool-catalog) · [Troubleshooting](#troubleshooting) · [License](#license)
 
 [Local files](#search-edit-and-restore-local-files) · [File Scout](#file-scout) · [Tor Browser](#tor-browser) · [VoiceStudio](#voicestudio-and-dictation) · [OpenPGP](#openpgp-notepad) · [Security review](#three-review-tools) · [Devices](#pair-and-manage-other-devices)
 
-### Using v1.0.3
+### Core workflow
 
 - **Switch models mid-project.** The context meter uses the selected profile’s context window and accounts for the response allowance separately. A large estimate no longer makes you confirm every send. The provider still enforces its own limits.
 - **Steer a running task.** Send a correction with Enter. Use **Queue** when the next request should wait until the current task ends.
 - **Choose when to run trials.** Harness² starts unchecked. Enable **Use ²** to run parallel attempts and compare their results. Leave it unchecked for ordinary chat without the trial report.
 
-**New in development** · [Explore all 200 features and what they do](#the-200-feature-preview)
 
 ## Install on Windows
 
@@ -28,11 +27,12 @@ McCode² brings chat, code editing, terminal sessions, browser automation and bo
 
 | Download | Best for | How to start |
 | --- | --- | --- |
-| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
-| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/McCode-1.0.3-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
-| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.0.3/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.0.3-windows-x64.msi` in PowerShell and compare the hash for that filename. |
+| [Windows x64 installer](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/McCode-1.1.0-windows-x64.msi) | A per-user installation with a Start menu shortcut | Run the MSI, then open **McCode²** from Start. |
+| [Portable Windows x64 ZIP](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/McCode-1.1.0-windows-x64-portable.zip) | Running without installing | Extract the entire ZIP to a short, writable path and double-click **McCode.exe**. Leave the runtime and application folders beside it. |
+| [Android companion APK](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/McCode-Companion-1.7.apk) | Sending commands to McCode from an Android phone | Install directly, or let the Windows companion setup offer the bundled copy after pairing. |
+| [SHA-256 checksums](https://github.com/McCodeHarness/McCode/releases/download/v1.1.0/SHA256SUMS.txt) | Verifying your download | Run `Get-FileHash .\McCode-1.1.0-windows-x64.msi` in PowerShell and compare the hash for that filename. |
 
-These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control and Ghidra separately if needed.
+These unsigned builds include the desktop interface, Python runtime, web server and File Scout dependencies. Windows may display an unknown publisher warning. Use the project release page and compare hashes before opening the package. No compilation is required. Install Git for version control. Ghidra, JDK 25 and apktool can be downloaded as verified portable runtimes on first use, or supplied through environment overrides.
 
 The MSI installs to `%LOCALAPPDATA%\McCodeHarness`. Remove it from Windows **Installed apps**. Back up your local data before replacing an installation. The portable copy keeps application data beside the launcher, so moving that folder can also move credentials or chat history. Close any other McCode server before starting a different copy. The launcher can reuse a server on port 5123.
 
@@ -47,6 +47,7 @@ Opening McCode alone does not download these programs. Both Windows packages reu
 | [Voice Studio](#voicestudio-and-dictation) | McCode runs the VoiceStudio 0.6.1 installer (175 MB) silently for the default local service. Speech dependencies and models can require more downloads. |
 | [Encrypt/Decrypt](#openpgp-notepad) | Choose **Set up GnuPG…** and confirm to open the GnuPG 2.5.24 setup wizard (6 MB). You can decline and return later. |
 | [Bot computer](#manage-agents-and-their-linux-computer) | The first start downloads verified QEMU and Alpine Linux components and creates a persistent guest for the bots. Existing guest disks and snapshots stay in place. |
+| [Decompile](#three-review-tools) | The first binary or APK analysis can download size- and SHA-256-verified portable copies of Ghidra, JDK 25 and apktool. Existing installations can be selected instead. |
 
 McCode checks the size and SHA-256 digest of the [Ollama](https://github.com/ollama/ollama/releases/tag/v0.40.23), [VoiceStudio](https://github.com/debpalash/VoiceStudio/releases/tag/v0.6.1) and [GnuPG](https://gnupg.org/download/) downloads against values in [first_use.py](mccode/first_use.py) before extracting or running them. VoiceStudio’s installer is unsigned. If verification fails, retry later or install the program yourself.
 
@@ -294,6 +295,10 @@ The `tor_browser` tool can check installation and connection status, list tabs, 
 
 Only that browser uses its Tor connection. Model requests, search, File Scout and other integrations use their own connections. Text or screenshots sent to a hosted model can include information visible in the browser. Keep sensitive sessions separate.
 
+### Identify windows by process number
+
+Enable **Identify PID** when you need to tell the agent exactly which window you mean. McCode places small process-number badges beside matching application windows, including grouped taskbar windows. Selecting a badge sends the window title, executable, process number and window handle into the current chat so the agent can inspect or control the intended window instead of guessing from a vague name.
+
 ### Desktop coordination
 
 A desktop workflow holds control across several actions. Release it before asking another agent to work with the mouse or keyboard. The activity panel shows progress. Use **Stop** to interrupt the run and inspect the application before resuming. Pages, files and tool output may contain untrusted instructions.
@@ -337,7 +342,7 @@ The agent can list entry metadata and request autofill. Password matching uses t
 | **CyberSecurity** | An authorized website baseline covering the homepage, HTTPS certificate, response headers and cookie flags, with an optional connection-only check | Confirm ownership or permission before the check. Inspect the evidence and recommendations or download JSON. The panel blocks private and reserved addresses and does not submit forms or log in. |
 | **Decompile** | Static inspection of a selected workspace binary with Ghidra, or Android package decoding with Apktool | Record what the analysis should establish, inspect the job log and history, and download generated C where available. The review criterion is a note for the reviewer. Decompiled output can differ from the original source. |
 
-For **Decompile**, supply your own Ghidra and Java installations with `MCCODE_GHIDRA_HOME` and `MCCODE_GHIDRA_JAVA_HOME`. Set `MCCODE_APK_TOOL_HOME` for APK Easy Tool. The panel limits selection to project files, skips symbolic links and accepts supported binaries up to 2 GiB. Only analyze material you are authorized to inspect.
+For **Decompile**, first use on Windows can download size- and SHA-256-verified portable copies of Ghidra, JDK 25 and apktool. Existing installations can be selected with `MCCODE_GHIDRA_HOME`, `MCCODE_GHIDRA_JAVA_HOME` and `MCCODE_APK_TOOL_HOME`. The panel limits selection to project files, skips symbolic links and accepts supported binaries up to 2 GiB. Only analyze material you are authorized to inspect.
 
 
 ## Local data and privacy
@@ -367,9 +372,7 @@ For providers with an `api_key_env` field, use the named environment variable or
 | Parallel mode will not start | Verify the `JEV` profile and its provider. Use single-agent mode while configuring the judge. |
 | The browser tool cannot start | Install Chromium using the same virtual environment as McCode. For embedded controls, launch the desktop shell. |
 
-## In development
-
-> **These features are being tested separately.** The v1.0.3 downloads and the current public source do not include them. The names and workflows below may change before release.
+## Recording, bot missions, and video tools
 
 ### Show Me
 
@@ -387,13 +390,13 @@ Split a job into dependent steps and assign each step to a bot. Run independent 
 - **Presenter** edits footage you have permission to use. Trim a take, normalize its audio, add a gentle camera push, cut to a product image and finish with a branded card. The vertical export is 1080 × 1920 at 24 fps.
 - **GPU kit** packages a portrait, WAV recording and performance directions for a separate LTX rendering environment. It requires compatible hardware and model files. Full GPU rendering and presenter realism are still unverified.
 
-## The 200-feature preview
+## Complete tool catalog
 
-[Open the full report with every row expanded](docs/FEATURES.md) or browse the groups below.
+[Open the complete catalog](docs/FEATURES.md) or browse the groups below.
 
-The development build has two catalogs. **Workbench** contains 100 tools for chats, projects, bot teams and recorded demos. **Innovation Hub** lists 100 capabilities for creation, design, verification and release work. Each entry below describes a task you can look up. Several entries share a screen or a control.
+Open **Tools** beside the composer or press **Ctrl+Shift+J** to search every tool by the job you want to do. The catalog below is organized by task rather than by implementation history. Several entries share a screen or a control, so use the in-product search when you are unsure where to start.
 
-**Availability** — This is a preview. The public v1.0.3 installer, ZIP and source do not include these 200 entries. Some workflows need a connected model, local runtime or separate account. The inventory describes the intended use of each entry. It does not certify every output or guarantee that a model will succeed.
+**Availability** — The source tree includes the complete catalog. Some workflows need a connected model, local runtime, external program or separate account. Actions that can spend model credits are labeled or ask first. The inventory describes intended use; it does not certify every output or guarantee that a model will succeed.
 
 ### Where to start
 
@@ -402,11 +405,11 @@ The development build has two catalogs. **Workbench** contains 100 tools for cha
 | Fix a bug someone can show you | Record the steps with **Show Me**, remove sensitive frames, reproduce the problem with **Live replay**, then turn the recording into a **Playwright** test. |
 | Stop a long chat from losing the thread | Use **Fault lines** to find conflicting requests, **Promise escrow** to check unfinished work and **Chat distiller** to prepare a handoff. |
 | Launch in another language | Start with the string scanner, review the proposed translation keys, lock names and placeholders, then check the layout with longer sample text. |
-| Make a product video | Use **Creation Studio** for a narrated explainer. Use **Director** to generate shots or **Presenter** to assemble recorded footage. Review the actual frames, speech and captions before publishing. |
-| Pick accessible colors | **Color Lab** saves colors and magnifies a desktop pixel. The Workbench contrast matrix compares whole palettes. They share a screen picker. |
-| Prepare a release | Review the test evidence in **Reality Capsules**, assemble release notes from recordings and inspect the local release archive before uploading anything. |
+| Make a product video | Use **Video and launch studio** for a narrated explainer. Use **Director** to generate shots or **Presenter** to assemble recorded footage. Review the actual frames, speech and captions before publishing. |
+| Pick accessible colors | Use the eyedropper and desktop pixel tools to capture colors, then use the contrast matrix to compare whole palettes. |
+| Prepare a release | Review the test evidence in **Proof capsules**, assemble release notes from recordings and inspect the local release archive before uploading anything. |
 
-### Other changes in the development build
+### Workspace behavior at a glance
 
 - **Working agent panel** starts collapsed. Expand it to see activity. The chat follows incoming text until you scroll manually, then resumes with the next answer.
 - **Context meter** estimates the active input for the selected model. Automatic summaries carry forward between turns while the full discussion remains visible.
@@ -418,7 +421,7 @@ The development build has two catalogs. **Workbench** contains 100 tools for cha
 - **First-use setup** helps install missing local tools for models, audio, video, encryption and Android pairing. Some installers require confirmation. Bots can install packages inside their own Alpine computer.
 - **Model guides** explain how to find each tool and check its output. The assistant can load instructions for a single group without adding the whole catalog to a conversation.
 
-### Workbench · 1–100
+### Conversation, project, bot, and demo tools · 1–100
 
 <details>
 <summary>001–005 · Conversation review</summary>
@@ -680,59 +683,59 @@ The development build has two catalogs. **Workbench** contains 100 tools for cha
 
 </details>
 
-### Innovation Hub · 101–200
+### Proof, creation, design, and release tools · 101–200
 
 <details>
-<summary>101–110 · Reality Capsules</summary>
+<summary>101–110 · Proof capsules</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 101 | **Chained evidence ledger** | Link each recorded action to the previous one so you can check the order and spot edits. |
-| 102 | **Task-start reality manifest** | Record which project, files and settings a task started with. |
-| 103 | **Executable proof records** | Keep commands, results and exit codes together so someone else can check what passed. |
-| 104 | **Visual proof slots** | Attach screenshots to the steps they illustrate. |
-| 105 | **Portable .mcapsule export** | Bundle a task’s evidence in a .mcapsule file for review on another machine. |
-| 106 | **Tamper-evident verification** | Check whether the recorded sequence or its files have changed since capture. |
-| 107 | **Replay script generation** | Prepare commands for repeating recorded checks. Read the script before running it. |
-| 108 | **Capsule rollback plan** | List the steps needed to undo a change. Review the plan before restoring files. |
-| 109 | **Evidence trust score** | See how much evidence supports the result and where proof is missing. |
-| 110 | **Shareable proof report** | Turn the record into a report that a teammate can read without running the task. |
+| 101 | **Chained evidence ledger** | McCode keeps an ordered, tamper-evident record of the tools, model replies, file changes, and checks involved in a run. |
+| 102 | **Task-start reality manifest** | Before work starts, McCode saves a snapshot list of important project files and their content fingerprints, so later claims can be compared with the original state. |
+| 103 | **Executable proof records** | The exact check command, result, output, and running time are saved instead of merely claiming that something passed. |
+| 104 | **Visual proof slots** | Browser shots, desktop shots, and images you attach can be saved as visual proof for work that changes what appears on screen. |
+| 105 | **Portable .mcapsule export** | A finished capsule can be saved as one portable evidence package, with a separate file that shows whether anything changed afterward. |
+| 106 | **Tamper-evident verification** | McCode rechecks a capsule's fingerprints and warns if evidence was edited, removed, or put in a different order. |
+| 107 | **Replay script generation** | Each exported package includes a reviewable script that can repeat the recorded checks when they still apply. |
+| 108 | **Capsule rollback plan** | McCode shows which files it would restore before attempting a rollback, so nothing is restored blindly. |
+| 109 | **Evidence trust score** | A clear 0-100 score shows how strong the evidence is, including whether checks, files, images, and replay instructions are present. |
+| 110 | **Shareable proof report** | Each capsule can produce a shareable report with pictures, file changes, a timeline, and the evidence score. |
 
 </details>
 
 <details>
-<summary>111–120 · Creation Studio</summary>
+<summary>111–120 · Video and launch studio</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 111 | **One-prompt promo pipeline** | Turn a product description into a sequence of scenes, from the opening line to the final invitation. |
-| 112 | **UGC advert generator** | Draft a vertical ad with a fictional presenter, shot suggestions and captions. |
-| 113 | **Whiteboard explainer renderer** | Build an explainer that reveals drawings and text as the story progresses. |
-| 114 | **Local render queue** | Line up video jobs on your computer and follow their progress. |
-| 115 | **VoiceStudio narration** | Turn a script into spoken narration and include it in the rendered video. |
-| 116 | **Kinetic captions** | Time on-screen captions to each scene and save a separate subtitle file. |
-| 117 | **Multi-aspect campaign renders** | Prepare portrait, square and landscape versions of a campaign. |
-| 118 | **Automatic brand-kit extraction** | Find colors, logos and other reusable brand assets in a project. |
-| 119 | **Product asset compositor** | Place product screenshots and images into mockups with motion and callouts. |
-| 120 | **Publish-ready video package** | Gather the finished video and its supporting files for review before posting. |
+| 111 | **One-prompt promo pipeline** | Turn one product idea into a short video plan with a hook, problem, demo, proof moment, and closing ask, then render it as a video package. |
+| 112 | **UGC advert generator** | Create clearly labeled fictional creator-style ads with a persona, phone-shot guidance, captions, and vertical video without renting a separate UGC service. |
+| 113 | **Whiteboard explainer renderer** | Create hand-drawn-style explainer videos locally, complete with progressive drawing motion, a moving hand cue, and narration timing. |
+| 114 | **Local render queue** | Video jobs run locally with progress, logs, pause, resume, cancel, and saved outputs. |
+| 115 | **VoiceStudio narration** | When VoiceStudio is installed, projects can create narration locally and mix it into the finished video. |
+| 116 | **Kinetic captions** | Captions follow the timing and emphasis of each scene instead of appearing as one flat transcript. |
+| 117 | **Multi-aspect campaign renders** | One campaign can create matching vertical, square, and widescreen videos while keeping the pacing and layout consistent. |
+| 118 | **Automatic brand-kit extraction** | McCode can inspect the project for colors, font hints, product names, images, and metadata so creative output matches the product. |
+| 119 | **Product asset compositor** | Screenshots, icons, and product images can be arranged into moving device or card mockups with callouts. |
+| 120 | **Publish-ready video package** | Each finished video package can include the video, poster image, captions, script, source list, and platform-ready metadata. |
 
 </details>
 
 <details>
-<summary>121–130 · Localization Lab</summary>
+<summary>121–130 · Translation and localization</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 121 | **Polyglot hardcoded-string scanner** | Find user-facing text written directly into source files across several languages. |
-| 122 | **Translatability classifier** | Separate text people will see from identifiers and other strings that should stay unchanged. |
-| 123 | **Context-aware key generation** | Give each text snippet a reusable name based on where it appears. |
-| 124 | **Translation memory** | Reuse earlier translations when the same wording appears again. |
-| 125 | **Glossary and placeholder locking** | Keep required terms and fields such as a customer’s name intact during translation. |
-| 126 | **Offline pseudo-localization** | Preview longer or accented text without contacting a translation service. |
-| 127 | **Store-listing localization** | Prepare translated app names, descriptions and promotional text for store listings. |
-| 128 | **RTL and layout risk report** | Find screens that may clip longer words or struggle with right-to-left text. |
-| 129 | **Locale drift detector** | Compare language files to find missing or outdated translations after edits. |
-| 130 | **Backed-up extraction rewrite** | Move selected text into translation files while keeping a backup of the source. |
+| 121 | **Polyglot hardcoded-string scanner** | Scan many kinds of app and website files for text that a user can see and may need translated. |
+| 122 | **Translatability classifier** | Separate real user-facing text from links, identifiers, file paths, colors, and formatting keys, with reasons you can inspect. |
+| 123 | **Context-aware key generation** | Create stable translation keys from the file, nearby structure, and text so small edits do not needlessly break translations. |
+| 124 | **Translation memory** | Approved translations are remembered and reused instead of translating the same text again. |
+| 125 | **Glossary and placeholder locking** | Brand names, special terms, and fill-in blanks are protected so translation does not damage them. |
+| 126 | **Offline pseudo-localization** | Preview longer, accented, and right-to-left text locally before paying a model to translate anything. |
+| 127 | **Store-listing localization** | Create app-store and Play-store titles, subtitles, and descriptions for each selected language. |
+| 128 | **RTL and layout risk report** | Warn about translation problems that can break layouts, such as joined phrases, fixed widths, text direction, and truncation. |
+| 129 | **Locale drift detector** | Notice when source text changes leave some languages missing, stale, or untranslated. |
+| 130 | **Backed-up extraction rewrite** | Simple hardcoded text can be replaced with translation lookups after a backup, while unsafe cases are skipped and explained. |
 
 </details>
 
@@ -741,124 +744,124 @@ The development build has two catalogs. **Workbench** contains 100 tools for cha
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 131 | **Visual AGENTS.md builder** | Create a project instruction file by choosing the rules you want agents to follow. |
-| 132 | **Progressive-disclosure router** | Point agents to the relevant instructions only when a matching task comes up. |
-| 133 | **Scenario subdocument generator** | Write a separate short guide for each recurring type of work. |
-| 134 | **Token budget optimizer** | Estimate how much model space instructions use and find ways to shorten them. |
-| 135 | **Instruction conflict linter** | Flag conflicting instructions, missing checks and references to files that no longer exist. |
-| 136 | **Behavioral eval generation** | Generate example tasks to check whether an agent follows the instructions. |
-| 137 | **Cross-harness compiler** | Turn one set of rules into instruction files for several coding assistants. |
-| 138 | **Documentation freshness auditor** | Find references to commands or project paths that have changed. |
-| 139 | **Team persona presets** | Choose starting instructions for different team roles. |
-| 140 | **Instruction usage telemetry** | Track which instructions were requested so you can improve the ones that matter. |
+| 131 | **Visual AGENTS.md builder** | A visual editor helps create short project instructions for agents instead of one overwhelming wall of text. |
+| 132 | **Progressive-disclosure router** | The main instruction file can act as a small table of contents, pointing agents to detailed guides only when the matching work appears. |
+| 133 | **Scenario subdocument generator** | Create focused guides for debugging, testing, release, security, interface work, and data tasks, each with clear conditions for when to use it. |
+| 134 | **Token budget optimizer** | Measure how much model memory always-loaded instructions use, then compress the least valuable parts to fit a chosen budget. |
+| 135 | **Instruction conflict linter** | Find contradictory, vague, duplicated, stale, or unverifiable instructions before they confuse the agent. |
+| 136 | **Behavioral eval generation** | Turn important instruction rules into small test prompts and checks so you can measure whether agents actually follow them. |
+| 137 | **Cross-harness compiler** | Write instructions once and export them in formats used by several coding assistants. |
+| 138 | **Documentation freshness auditor** | Compare instructions with current scripts, file locations, and test commands so outdated guidance is flagged. |
+| 139 | **Team persona presets** | Start from instruction presets for roles such as maintainer, reviewer, release helper, designer, or security reviewer. |
+| 140 | **Instruction usage telemetry** | See how much always-loaded instructions may cost and which detailed guides agents actually open, so unused guidance can be pruned. |
 
 </details>
 
 <details>
-<summary>141–150 · Design and implementation review</summary>
+<summary>141–150 · Planning and reverse engineering</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 141 | **Native EGM brainstorm flow** | Organize an idea into a draft, an independent review and a decision. |
-| 142 | **Elephant specification drafting** | Write a detailed plan with requirements, trade-offs and acceptance checks. |
-| 143 | **Zero-context goldfish review** | Give a fresh reviewer the draft without the original brainstorming discussion. |
-| 144 | **Review finding tracker** | Track concerns raised during review and record what resolved them. |
-| 145 | **Design decision matrix** | Compare proposed designs against the same decision criteria. |
-| 146 | **Spec-to-implementation handoff** | Turn the reviewed plan into implementation tasks and checks. |
-| 147 | **REA connector** | Bring findings from the existing decompiler into a project investigation. |
-| 148 | **Evidence receipt viewer** | Trace a finding back to the file or observation that supports it. |
-| 149 | **Investigation planner** | Choose what to inspect next and what would count as evidence. |
-| 150 | **Reimagine implementation pipeline** | Use observed behavior to plan an independent implementation. |
+| 141 | **Native EGM brainstorm flow** | Guided questions turn a rough idea into a durable project brief before implementation begins. |
+| 142 | **Elephant specification drafting** | Turn an approved project brief into a versioned implementation specification. |
+| 143 | **Zero-context goldfish review** | A fresh review pass inspects the specification and its evidence without relying on assumptions from the drafting conversation. |
+| 144 | **Review finding tracker** | Track each review finding with its importance, owner, status, and supporting evidence. |
+| 145 | **Design decision matrix** | Record the options considered, the trade-offs, and why the chosen design won so future agents do not relitigate it. |
+| 146 | **Spec-to-implementation handoff** | Turn an approved specification into an implementation brief and verification plan that can be checked. |
+| 147 | **REA connector** | Guide careful reverse-engineering investigations through the local decompiler integration while preserving evidence records. |
+| 148 | **Evidence receipt viewer** | Show where each reverse-engineering observation came from, how confident it is, and what it does not prove. |
+| 149 | **Investigation planner** | Turn a question about how something works into a bounded plan for collecting evidence. |
+| 150 | **Reimagine implementation pipeline** | Turn evidence-backed findings into a clean-room implementation brief and regression-test plan for your own project. |
 
 </details>
 
 <details>
-<summary>151–160 · Color Lab</summary>
+<summary>151–160 · Color and design</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 151 | **Browser eyedropper** | Pick an on-screen color in a supported browser. |
-| 152 | **Desktop pixel fallback** | Magnify the area around the pointer and sample a desktop pixel. |
-| 153 | **Universal color conversion** | Convert a color between formats used in design and code. |
-| 154 | **Image palette extraction** | Find the main colors in an image and turn them into a palette. |
-| 155 | **WCAG contrast checker** | Check whether text stands out enough against its background for different text sizes. |
-| 156 | **Design-token export** | Save a palette in formats a website or design system can reuse. |
-| 157 | **Gradient and scale generator** | Create lighter and darker variations or a smooth transition between colors. |
-| 158 | **Persistent color history** | Keep recently selected colors available for copying again. |
-| 159 | **Theme simulation** | Preview color combinations in light and dark themes before changing the app. |
-| 160 | **Design-system drift detector** | Find nearly identical colors and styles that have drifted away from the chosen palette. |
+| 151 | **Browser eyedropper** | Pick a color from the screen in supporting Chromium browsers using the browser's eyedropper. |
+| 152 | **Desktop pixel fallback** | When the browser eyedropper is unavailable, use a Windows cursor sampler and magnifier to copy colors beneath the mouse in other windows. |
+| 153 | **Universal color conversion** | Convert colors between common formats and inspect brightness and readability information. |
+| 154 | **Image palette extraction** | Extract reusable colors from screenshots, logos, and product art, then merge duplicates and order them usefully. |
+| 155 | **WCAG contrast checker** | Check whether text and background color combinations are easy enough to read for normal and large text. |
+| 156 | **Design-token export** | Export a palette as web design tokens in several common formats. |
+| 157 | **Gradient and scale generator** | Create lighter and darker color scales and gradients from one starting color, with readability information attached. |
+| 158 | **Persistent color history** | Keep a local history of picked colors so they can be copied again later. |
+| 159 | **Theme simulation** | Preview light and dark theme variations and catch readability problems before editing site styling. |
+| 160 | **Design-system drift detector** | Scan project styling for nearly duplicate colors and values that do not match the design system, then suggest consolidation. |
 
 </details>
 
 <details>
-<summary>161–170 · Time Travel</summary>
+<summary>161–170 · Project history and code intelligence</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 161 | **Semantic snapshot timeline** | Browse saved versions of the project by the changes they represent. |
-| 162 | **Natural-language change autopsy** | Summarize what changed between two saved versions in plain language. |
-| 163 | **Test-guided snapshot bisect** | Use a repeatable check to narrow down which saved version introduced a problem. |
-| 164 | **Provenance heatmap** | See where lines of code came from and when they changed. |
-| 165 | **Change risk radar** | Identify files that deserve extra review based on the project’s change history. |
-| 166 | **Interactive architecture graph** | Explore which parts of the project rely on one another. |
-| 167 | **Dead-code detector** | Flag functions or exports that appear unused so you can check before removing them. |
-| 168 | **Dependency hygiene scan** | Look for problems in the project’s list of required packages. |
-| 169 | **Refactor impact mapper** | Find references that may need updating when you rename or change a piece of code. |
-| 170 | **Test-gap analyzer** | Identify parts of the project that appear to lack tests. |
+| 161 | **Semantic snapshot timeline** | Browse saved project checkpoints in a searchable timeline with labels and summaries of what changed. |
+| 162 | **Natural-language change autopsy** | Ask plain questions such as when something broke, then search checkpoint changes and file differences for the answer. |
+| 163 | **Test-guided snapshot bisect** | Replay a failing check against older checkpoints to narrow down which change introduced the problem. |
+| 164 | **Provenance heatmap** | Use a color-coded view to see which files and lines changed recently or often, and where supporting evidence exists. |
+| 165 | **Change risk radar** | Estimate which areas are risky by looking at change frequency, connections, missing tests, and maintenance warning signs. |
+| 166 | **Interactive architecture graph** | See an interactive local map of how Python and JavaScript files depend on each other. |
+| 167 | **Dead-code detector** | Cautiously flag Python functions and JavaScript exports that appear unused, with confidence and evidence. |
+| 168 | **Dependency hygiene scan** | Inventory package dependencies and warn about uncertain versions or missing lockfile hygiene using local information first. |
+| 169 | **Refactor impact mapper** | Before editing a function, class, or route, trace the files, tests, and screens that may be affected. |
+| 170 | **Test-gap analyzer** | Find changed or frequently edited files that do not have nearby tests, then suggest useful test targets. |
 
 </details>
 
 <details>
-<summary>171–180 · Planning and collaboration</summary>
+<summary>171–180 · Intent and collaboration</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 171 | **Prompt crystallizer** | Turn a rough idea into a task with clear boundaries and a way to tell when it is done. |
-| 172 | **Assumption ledger** | List assumptions and turn the most consequential ones into questions or tests. |
-| 173 | **Personal taste memory** | Record which design choices you accepted or rejected for future tasks. |
-| 174 | **Multi-model vote arena** | Compare answers from several models and see where they disagree. |
-| 175 | **Plan-diff approval** | Review the changes to an existing plan before accepting them. |
-| 176 | **Sketch-and-voice task capture** | Combine a sketch and spoken notes into a task description. |
-| 177 | **Delegation workbench** | Break a project into assignments and review who is responsible for each. |
-| 178 | **Calibrated confidence badges** | Distinguish claims backed by evidence from guesses and open questions. |
-| 179 | **Autopilot boundary editor** | Set limits on what the assistant may do on its own. |
-| 180 | **Offline prompt queue** | Save prompts for later when the selected service is unavailable. |
+| 171 | **Prompt crystallizer** | Turn a vague request into a clear goal, acceptance checks, risks, and explicit boundaries before work begins. |
+| 172 | **Assumption ledger** | Write down assumptions, rank how damaging they would be if wrong, and turn them into questions or tests. |
+| 173 | **Personal taste memory** | Remember durable design and product preferences so future agents can apply them deliberately. |
+| 174 | **Multi-model vote arena** | Ask several configured models the same bounded question and compare their answers and disagreements side by side. |
+| 175 | **Plan-diff approval** | When a plan changes during work, show exactly what changed instead of replacing it with a fresh wall of text. |
+| 176 | **Sketch-and-voice task capture** | Turn annotated screenshots, sketches, and voice notes into structured implementation tasks. |
+| 177 | **Delegation workbench** | See parallel assignments, owners, scope, state, timestamps, and completion evidence on one durable board. |
+| 178 | **Calibrated confidence badges** | Label answers as verified, inferred, or unknown so confidence is tied to evidence instead of tone. |
+| 179 | **Autopilot boundary editor** | Choose what agents may do unattended, what needs approval, and what is forbidden, using plain language backed by enforceable limits. |
+| 180 | **Offline prompt queue** | Save drafts and instructions while networks or models are unavailable, then run them when service returns. |
 
 </details>
 
 <details>
-<summary>181–190 · Harness Gym</summary>
+<summary>181–190 · Harness improvement gym</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 181 | **Harness genome encoding** | Save prompts, roles and tool instructions together as a configuration you can compare. |
-| 182 | **Semantic mutation operators** | Make a specific change to a configuration, such as adding examples or clearer checks. |
-| 183 | **Benchmark gym** | Compare configurations on a repeatable set of tasks with consistent scoring. |
-| 184 | **Multi-objective fitness** | Compare quality, time and cost together when choosing a configuration. |
-| 185 | **Harness lineage tree** | Trace how one candidate configuration was derived from another. |
-| 186 | **Fitness landscape view** | View how candidate configurations compare across several measures. |
-| 187 | **One-click genome promotion** | Apply a reviewed configuration to future work and keep a way back. |
-| 188 | **Regression guardrails** | Check for regressions on separate tasks before accepting an apparent improvement. |
-| 189 | **Cross-benchmark transfer evaluation** | See whether a better result holds up across different kinds of projects. |
-| 190 | **Scheduled evolution experiment templates** | Prepare a recurring comparison with limits on how many variants to try. |
+| 181 | **Harness genome encoding** | Turn prompts, tool guidance, hooks, skills, and helper roles into one inspectable bundle of harness behavior. |
+| 182 | **Semantic mutation operators** | Change that bundle in controlled ways, such as tightening, splitting, exemplifying, removing duplication, or adding verification. |
+| 183 | **Benchmark gym** | Run representative workspace tasks in isolated trials and score them with fixed checklists. |
+| 184 | **Multi-objective fitness** | Score harness behavior for success, cost, speed, memory use, evidence quality, and safety at the same time. |
+| 185 | **Harness lineage tree** | Show every behavior change as a family tree with its parent, kind of change, test results, and promotion state. |
+| 186 | **Fitness landscape view** | Use a local visual map to see which instruction changes helped or hurt across tasks and generations. |
+| 187 | **One-click genome promotion** | Promote a winning behavior bundle into the active HarnessÂ² library while keeping the previous version for rollback. |
+| 188 | **Regression guardrails** | Block promotion when reserved regression tests get worse, even if the average score improves. |
+| 189 | **Cross-benchmark transfer evaluation** | Compare a behavior bundle across several kinds of benchmark tasks instead of trusting one narrow average. |
+| 190 | **Scheduled evolution experiment templates** | Schedule recurring harness experiments with clear budgets, evidence requirements, and a free static-check default. |
 
 </details>
 
 <details>
-<summary>191–200 · Release and project tools</summary>
+<summary>191–200 · Health and release operations</summary>
 
 | # | Feature | What it does |
 | ---: | --- | --- |
-| 191 | **Model cost and usage meter** | See recorded model usage and estimated charges when pricing is available. |
-| 192 | **Context heatmap** | Find the messages and tool results taking up the most model space. |
-| 193 | **Searchable conversation bookmarks** | Mark a useful point in a conversation and find it again later. |
-| 194 | **Project memory cards** | Review and edit facts saved for the project. |
-| 195 | **Automatic runbook generator** | Collect setup, testing, build and recovery steps into a project guide. |
-| 196 | **Resilience center** | Review interrupted requests, service failures and stuck work in one place. |
-| 197 | **Workspace health dashboard** | Check the state of the project, including tests, large files and backup freshness. |
-| 198 | **Release evidence packager** | Bundle release notes, verification evidence and a checklist locally for review. |
-| 199 | **Skill package generator** | Turn a repeated workflow into a reusable skill with instructions and example checks. |
-| 200 | **Live improvement registry** | Browse the Innovation Hub catalog and see which section each capability belongs to. |
+| 191 | **Model cost and usage meter** | Group token usage and request counts by model, chat, and feature; estimated dollar cost appears only when prices are configured. |
+| 192 | **Context heatmap** | Show which parts of a prompt use the most model memory so you can prune before hitting limits. |
+| 193 | **Searchable conversation bookmarks** | Save important decisions and artifacts as searchable local bookmarks inside long sessions. |
+| 194 | **Project memory cards** | Show durable project facts as editable cards instead of hiding them in key-value memory. |
+| 195 | **Automatic runbook generator** | Detect setup, test, build, and recovery commands and turn them into a current operations runbook. |
+| 196 | **Resilience center** | Put provider outages, interrupted streams, stale queues, and recovery actions in one diagnostic view. |
+| 197 | **Workspace health dashboard** | Show Git state, tests, large files, dependency hygiene, and backup freshness in one project health view. |
+| 198 | **Release evidence packager** | Package release notes, runbooks, health evidence, proof capsules, and a publication checklist locally without publishing anything. |
+| 199 | **Skill package generator** | Turn a repeatable workflow into a versioned McCode skill package with documentation and a test checklist. |
+| 200 | **Complete feature map** | Open the complete in-product feature map and see which part of McCode handles each capability. |
 
 </details>
 

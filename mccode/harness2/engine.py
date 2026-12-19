@@ -117,7 +117,7 @@ async def _jev_decide(creds,task_text,pool,id_map,emit,idle_timeout=300):
 
 CORE_HARNESS_SKILLS=('coding','computer-use','undo','voicestudio')
 
-def default_tree(cfg=None):
+def default_tree():
     """The unmodified base harness: McCode's real system prompt plus core shipped skills."""
     from ..agent import SYSTEM
     from ..store import ROOT
@@ -131,6 +131,12 @@ def default_tree(cfg=None):
             if s.is_file():tree[f'skills/{name}/scripts/{s.name}']=s.read_text('utf-8',errors='replace')
     surface.autotrigger(tree)
     return tree
+
+
+def configured_default_tree(cfg):
+    """Base tree plus the explicitly promoted Harness improvement gym genome, if one exists."""
+    from .genome import apply_configured
+    return apply_configured(default_tree(), cfg)
 
 @dataclass
 class Stage:
@@ -558,10 +564,11 @@ async def run_task(cfg,task_text,emit,*,profile=None,control=None,history=None,g
     if is_scratch(cfg['workspace']):
         return 'Which project directory should I work in? Choose a folder in the workspace selector. The temporary New Project directory will stay empty.'
     if history:
-        from ..agent import text_context
+        from .history_budget import trial_prompt
         previous=history[:-1] if history[-1].get('role')=='user' else history
         if previous:
-            task_text=task_text+'\n\n# Earlier conversation (context, not a new request)\n'+text_context(previous)+'\n\n# Current request\n'+task_text
+            task_text,shortened=trial_prompt(cfg,profile,task_text,previous)
+            if shortened:await emit({'type':'status','agent':'h2','message':'Long history shortened for the trials. Original chat preserved.'})
     cfg=cfg|{'_h2_goal':goal}
     if control:cfg=cfg|{'_h2_trial_control':_TrialControl(control)}
     task=asyncio.create_task(_run_task(cfg,task_text,emit,profile=profile,control=control))
@@ -621,7 +628,7 @@ async def _run_task(cfg,task_text,emit,*,profile=None,control=None):
     work.mkdir(parents=True,exist_ok=True)
     cfg=cfg|{'_h2_run_id':work.name}
     await emit({'type':'status','agent':'h2','message':'Preparing a shared workspace snapshot for independent trials'})
-    base_tree=default_tree()
+    base_tree=configured_default_tree(cfg)
     lib=Library(root_for(st['mode']),st['_domain'])
     library_dir=lib.context_dir()
     k,mode=st['k'],st['mode']

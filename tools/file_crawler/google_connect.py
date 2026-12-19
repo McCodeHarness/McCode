@@ -5,7 +5,6 @@ import httpx
 
 SCOPES=['https://www.googleapis.com/auth/spreadsheets','openid','https://www.googleapis.com/auth/userinfo.email']
 HEADERS=['search term','hosting site URL','date uploaded','link to file for download']
-CRM_CLIENT=Path('data/google-client.json')
 
 class GoogleConnect:
     def __init__(self,manager):
@@ -22,11 +21,11 @@ class GoogleConnect:
             except Exception:pass
     def begin(self,origin):
         from google_auth_oauthlib.flow import Flow
-        client=Path(self.manager.config.get('oauth_client_path') or CRM_CLIENT)
+        client=Path(self.manager.config.get('oauth_client_path') or '')
         if not client.is_file():raise ValueError('Choose a Google desktop OAuth client JSON file first.')
         settings=json.loads(client.read_text('utf-8-sig'))
         if 'installed' not in settings:raise ValueError('This connection needs a desktop (installed-app) Google OAuth client.')
-        expected=self.manager.config.get('google_account','user@example.invalid').strip()
+        expected=self.manager.config.get('google_account','').strip()
         if not expected:raise ValueError('Enter the Google account that should own the new sheet.')
         redirect=origin+'/oauth/callback'
         flow=Flow.from_client_config(settings,scopes=SCOPES,redirect_uri=redirect)

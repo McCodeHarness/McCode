@@ -42,6 +42,12 @@ async def check():
             from .vision import prepare_messages
             from .voicestudio import DEFAULT_EXE
             validate(default_tree())
+            from . import agent_docs, capsules, collaboration, colorlab, core_powerups, creative_studio, egm_rea, evolution, improvements, innovation_routes, insights, localization
+            assert not improvements.validate() and len(improvements.catalog()) == 100
+            assert innovation_routes.router and capsules.EXCLUDED_DIRS and creative_studio.ASPECTS
+            assert localization.SOURCE_EXTENSIONS and agent_docs.SCENARIO_LIBRARY and egm_rea.REVIEW_LENSES
+            assert collaboration.default_boundaries() is not None and colorlab.convert('#8b5cf6')['rgb']['r'] == 139
+            assert evolution.base_genome().get('overlays') is not None and insights.SOURCE_EXTS and core_powerups.CORE_DIR
             scoped=RestrictedRuntime({'workspace':folder,'_h2_restricted':{'writable':['.']}})
             await scoped.run('write_file',{'path':'harness-proof.txt','content':'42'})
             assert '42' in str(await scoped.run('read_file',{'path':'harness-proof.txt'}))
@@ -52,6 +58,7 @@ async def check():
             assert callable(prepare_messages) and DEFAULT_EXE
             assert settings({})['k']==3 and settings({})['mode']=='parallel'
             result['harness2_vision_voicestudio_imports']='passed'
+            result['innovation_module_imports']='passed'
             found=await runtime.run('search_text',{'query':'42'})
             assert any(x['path'].endswith('proof.txt') for x in found['results']),found
             cmd=await runtime.run('terminal',{'shell':'cmd','command':'echo 42'})
@@ -61,7 +68,7 @@ async def check():
             assert shot['image_url'].startswith('data:image/png;base64,')
             result['computer_screenshot']='passed'
             from .mcp_client import MCPTools
-            async with MCPTools({'fixture':{'command':python_executable(),'args':[str(ROOT/'tests'/'mcp_fixture.py')]}}) as mcp:
+            async with MCPTools({'fixture':{'command':python_executable(('mcp',)),'args':[str(ROOT/'tests'/'mcp_fixture.py')]}}) as mcp:
                 assert not mcp.errors,mcp.errors
                 assert mcp.tools,'No MCP fixture tools'
                 called=await mcp.call(mcp.tools[0]['function']['name'],{'a':20,'b':22})

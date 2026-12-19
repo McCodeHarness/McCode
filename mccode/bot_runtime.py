@@ -133,11 +133,18 @@ async def _ssh(command, timeout=120, *, workspace=True):
     return await _exec(ssh, *options, command, timeout=timeout)
 
 
+def _install_client():
+    from .runtime_setup import ssh_client
+    ssh_client()
+
+
 async def start():
     async with _LOCK:
-        if not configured():
+        if not _ssh_executable():
+            await asyncio.to_thread(_install_client)
             if not _ssh_executable():
-                raise RuntimeError('Enable Windows OpenSSH Client and retry bot computer setup.')
+                raise RuntimeError('The Windows OpenSSH client is unavailable.')
+        if not configured():
             from . import bot_setup
             try:
                 await asyncio.to_thread(bot_setup.ensure, root())
@@ -219,4 +226,44 @@ async def snapshot(name, restore=False):
             raise ValueError('A snapshot with that name already exists.')
         await _images('snapshot', '-a' if restore else '-c', name, DISK)
         return await status()
+
+
+
+def package_names(packages):
+    """Only repository package names. Never local files, flags, URLs or shell fragments."""
+    if isinstance(packages, str):
+        packages = packages.split()
+    if not isinstance(packages, list) or not 1 <= len(packages) <= 24:
+        raise ValueError('Provide 1–24 Alpine package names, for example ["git","jq"].')
+    for name in packages:
+        if not isinstance(name, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.+-]{0,95}', name) or name.endswith('.apk'):
+            raise ValueError('Use Alpine repository package names only.')
+    return list(dict.fromkeys(packages))
+
+
+async def install(packages):
+    names = package_names(packages)
+    await start()
+    async with _LOCK:
+        args = ' '.join(map(shlex.quote,names))
+        script = (
+            'set -eu\n'
+            'missing=""\n'
+            f'for item in {args}; do /sbin/apk info -e "$item" >/dev/null || missing="$missing $item"; done\n'
+            'if [ -n "$missing" ]; then\n'
+            '  doas -n /sbin/apk --no-cache add $missing || exit $?\n'
+            'fi\n'
+            f'for item in {args}; do /sbin/apk info -e "$item" >/dev/null || exit 2; printf "verified %s\\n" "$item"; done'
+        )
+        code, out, err = await _ssh(script, timeout=600, workspace=False)
+        verified = [n for n in names if 'verified '+n in out.splitlines()]
+        ok = code == 0 and verified == names
+        hint = ''
+        if not ok:
+            hint = ('Check the Alpine package name and guest network. Use command with apk search after refreshing indexes. '
+                    'Do not install on the Windows host or disable signature checks.')
+            if 'doas:' in err:
+                hint = 'This guest lacks non-interactive apk permission. Check the guest setup.'
+        return dict(ok=ok, verified=verified, exit_code=code, stdout=out[-6000:], stderr=err[-3000:], hint=hint)
+
 

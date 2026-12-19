@@ -127,6 +127,7 @@ class ClipboardDialog(QDialog):
             clipboard_pgp._gpg_executable()
         except RuntimeError:
             self.setup_gpg.show()
+            QTimer.singleShot(150, lambda: self.offer_gpg() if self.isVisible() else None)
             self.status.setText('GnuPG is required. Install it to use OpenPGP. Kleopatra is optional.')
             self.update_controls()
         else:

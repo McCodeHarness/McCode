@@ -15,3 +15,5 @@ paramiko
 APScheduler<4
 tzdata
 pywin32
+google-auth
+google-auth-oauthlib

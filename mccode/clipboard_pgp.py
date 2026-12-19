@@ -43,9 +43,6 @@ def _gpg_executable():
         engine = _local_pgp_root() / 'GnuPG' / 'bin' / 'gpg.exe'
         if engine.is_file():
             return str(engine)
-        engine = _local_pgp_root().parent / 'Programs/GnuPG/bin/gpg.exe'
-        if engine.is_file():
-            return str(engine)
     for variable in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'):
         if prefix := os.environ.get(variable):
             executable = Path(prefix) / 'GnuPG' / 'bin' / 'gpg.exe'

@@ -18,7 +18,7 @@ from .progress import forward,mark_activity,watch_activity
 from .isolation import TrialIsolation
 
 _EXCLUDE_DIRS={'.git','.venv','venv','node_modules','__pycache__','dist','build',
-               'data','.pytest_cache','reference','.codex-reference','backup','.dart_tool'}
+               'data','.pytest_cache','reference','.codex-reference','backup','.dart_tool','.mccode-private-solver-trials'}
 # Windows device names (a stray 'NUL' from an MSYS redirect etc.) can exist on
 # disk but can never be scoped paths — skip them instead of failing the run.
 _RESERVED=re.compile(r'(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?$')

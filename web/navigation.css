@@ -1,0 +1,5 @@
+aside.sidebar-tabbed #sidebarTools:not([hidden]){display:flex;flex-direction:column;gap:3px;align-items:stretch}
+#sidebarTools>.tool-filter{position:sticky;top:0;z-index:1;order:-1;min-height:34px;width:100%;border-radius:10px}
+#sidebarTools>.tool-section{padding:13px 8px 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:650;color:var(--muted,#bfa8c5)}
+#sidebarTools>.tool-filtered,#sidebarTools>.tool-section[hidden]{display:none!important}
+#sidebarTools>.local{order:999}#sidebarTools>button{min-height:34px;text-align:left;flex-shrink:0;border-radius:8px}
