@@ -1458,3 +1458,4 @@ async def _run_agent(cfg,history,emit,profile=None,depth=0,name='McCode',control
                     timeout=45)
         except Exception:pass
         await rt.close()
+
