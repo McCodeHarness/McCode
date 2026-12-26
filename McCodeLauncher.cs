@@ -50,8 +50,7 @@ static class McCodeLauncher
                 }
                 splash.SetStatus("Opening McCode²...");
                 Application.DoEvents();
-                var psi = new ProcessStartInfo { FileName = appExe, WorkingDirectory = Root, UseShellExecute = false };
-                psi.EnvironmentVariables["MCCODE_ROOT"] = Root;
+                var psi = new ProcessStartInfo { FileName = appExe, WorkingDirectory = Root, UseShellExecute = true, Verb = "runas" };
                 Process.Start(psi);
                 for (int i = 0; i < 90 && !cancelled; i++)
                 {
