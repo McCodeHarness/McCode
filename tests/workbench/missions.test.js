@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict');
+global.window={McLab:{register:s=>global.s=s}};
+require('../../web/lab/missions.js');
+const {fork,order}=s.engine;
+const steps=['A','B','C','D'].map((id,i)=>({id,task:id,after:[[],['A'],['A'],['B','C']][i],state:'done',result:'output '+id}));
+assert.deepEqual(order(steps),[['A'],['B','C'],['D']]);
+assert.throws(()=>order([{id:'A',after:['A']}]),/cycle/);
+assert.throws(()=>order([steps[0],steps[0]]));
+const plan=fork({title:'qa',steps},'B');
+assert.deepEqual(plan.steps.map(s=>s.id),['B','D']);
+assert.ok(plan.steps[0].task.includes('output A'));
+assert.ok(plan.steps[1].task.includes('output C'));
+assert.deepEqual(plan.steps[1].after,['B']);
+steps[0].state='failed';assert.throws(()=>fork({steps},'B'),/upstream/);

@@ -1,3 +1,3 @@
 # bot_computer
 
-Check status and start the dedicated bot runtime if necessary. Confirm it is ready before commands. Keep its paths separate from host paths.
+This persistent Linux computer is for bots only. Check status and use start even when unprovisioned. First start sets it up automatically. Confirm it is ready before commands. Keep its paths separate from host paths.

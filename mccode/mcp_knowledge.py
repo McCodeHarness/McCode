@@ -10,11 +10,11 @@ any of them do. Entries here are curated defaults; a `description` or
 # name -> (what it is, when to use it / how to behave)
 CURATED = {
  'filesystem': (
-  'Official filesystem server rooted at configured directories — read, write, move and search files across allowed directories.',
+  'Official filesystem server rooted at the local drives or folders exposed in the user configuration — read, write, move and search files within those roots.',
   'Only for paths OUTSIDE the current workspace; the built-in read_file/write_file/edit_file/list_files/search_text tools are faster for anything inside it.'),
  'firebase': (
-  'Firebase tooling bound to the selected project — hosting, Firestore, Auth, Functions, Storage, emulators, deploys.',
-  'Use for anything Firebase in configured. Deploys and destructive Firebase operations are real-world actions: confirm intent with the user first.'),
+  'Firebase tooling for the configured project — hosting, Firestore, Auth, Functions, Storage, emulators, deploys.',
+  'Use for Firebase work in the configured project. Deploys and destructive Firebase operations are real-world actions: confirm intent with the user first.'),
  'github': (
   'Official GitHub server — repositories, issues, pull requests, file contents, code search, actions.',
   'Use for GitHub work instead of scraping the website. Prefer the gh CLI via terminal when a repo is already cloned locally; use this server for cross-repo search and issue/PR management.'),
@@ -22,10 +22,10 @@ CURATED = {
   'GitHub Copilot hosted MCP endpoint (remote).',
   'Currently disabled; overlapping with the github server — enable only if the local one is insufficient.'),
  'appstoreconnect': (
-  'Custom App Store Connect bridge for the configured project — apps, builds, TestFlight, beta testers, app metadata.',
+  'Custom App Store Connect bridge for the configured Apple developer account — apps, builds, TestFlight, beta testers, app metadata.',
   'Use for iOS/macOS app-release tasks. Real store actions (submitting builds, changing metadata) affect the live listing — verify intent before mutating.'),
  'browser-bridge': (
-  'Custom bridge to the IDE-extension browser session on this PC.',
+  'Custom bridge to a configured IDE-extension browser session.',
   'Use only when the user asks for that specific browser; otherwise the built-in browser tool or computer-use server is more reliable.'),
  'browsermcp': (
   'BrowserMCP — drives the user\'s real Chrome browser through its extension, with the user\'s logged-in sessions.',
@@ -52,16 +52,16 @@ CURATED = {
   'Solana token sniping/trading bot control.',
   'Trades real funds. Read-only inspection is fine; never execute trades without explicit per-transaction user confirmation.'),
  'notrack': (
-  'Custom local privacy/anti-tracking helper server (user-built script).',
+  'Configured local privacy/anti-tracking helper server.',
   'Capabilities are user-defined; inspect mcp_catalog for its exact tools before assuming behavior.'),
  'computer-use': (
   'McCode\'s structured Windows GUI automation — accessibility-tree element indexes, OCR, window-relative clicks/keys, screenshots.',
   'PREFERRED for all Windows desktop work, far more reliable than pixel guessing. Ownership is exclusive and lasts the whole workflow. When finished you MUST call its end_computer_use so the overlay closes and the user regains a clean desktop.'),
  'muse': (
-  'Custom local bridge server (user-built muse_bridge script).',
+  'Configured local bridge server.',
   'Capabilities are user-defined; inspect mcp_catalog for its exact tools before assuming behavior.'),
  'sarnai-board': (
-  'Remote board service at board.sarnai.dev.',
+  'Configured remote collaboration board service.',
   'Remote collaboration board; inspect available tools via mcp_catalog when a task involves it.'),
  'cloudflare': (
   'Cloudflare account management — workers, DNS, pages, storage.',
@@ -100,7 +100,7 @@ CURATED = {
   'Local VoiceStudio server — text-to-speech, transcription, voice cloning.',
   'The built-in voice tool covers the same app more directly; use this only if a needed capability is missing there.'),
  'colab': (
-  'Google Colab GPU compute — allocate runtimes (subject to availability), execute Python, run durable processes, transfer files.',
+  "Google Colab GPU compute — allocate runtimes, execute Python, run durable processes and transfer files. Runtime types and quota depend on the user's Colab account; authentication uses locally configured Colab credentials.",
   'Use for GPU-heavy work the local machine cannot do: Blender/Cycles rendering, ML training, large batch compute. Rules: colab_start picks the GPU tier; render/execute in small resumable pieces; checkpoint outputs off the runtime continuously because preemption loses everything; ALWAYS colab_stop when done — idle runtimes burn the user\'s compute-unit balance. Check what is running with colab_sessions.'),
 }
 

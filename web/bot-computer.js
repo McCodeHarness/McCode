@@ -44,35 +44,17 @@
     const status = el('p', 'Checking the bot computer…', 'phone-status');
     status.setAttribute('role', 'status');
     const controls = el('div', undefined, 'phone-controls');
-    const terminal = el('section');
-    const prompt = field(terminal, 'Linux command', '');
-    const output = el('pre');
-    output.setAttribute('aria-live', 'polite');
     const snapshots = el('section');
     const snapshotControls = el('div', undefined, 'phone-controls');
     const snapshotName = field(snapshots, 'Snapshot name', '');
     const snapshotList = el('div');
-    const run = action('Run in bot computer', async () => {
-      output.textContent = 'Running…';
-      try {
-        const result = await api('/bot-computer', {action: 'command', command: prompt.value});
-        output.textContent = [result.stdout, result.stderr, 'Exit code ' + result.exit_code]
-          .filter(Boolean).join('\n');
-      } catch (error) {
-        output.textContent = error.message;
-      }
-    }, 'primary');
-    prompt.onkeydown = event => {
-      if (event.key === 'Enter' && !run.disabled) { event.preventDefault(); run.click(); }
-    };
     const save = action('Save snapshot', () => perform('snapshot', snapshotName.value.trim()));
-    terminal.append(run, output);
     snapshotControls.append(save);
     snapshots.append(snapshotControls, snapshotList);
-    content.append(status, controls, terminal, snapshots);
+    content.append(el('p', 'This persistent Linux computer is reserved for your bots. You can manage its power and snapshots here.', 'muted'), status, controls, snapshots);
 
     async function perform(actionName, name) {
-      status.textContent = actionName === 'start' ? 'Starting the Linux guest…' : 'Updating the bot computer…';
+      status.textContent = actionName === 'start' ? 'Starting the bot computer… First use downloads QEMU and Alpine Linux and can take several minutes.' : 'Updating the bot computer…';
       try { render(await api('/bot-computer', {action: actionName, name})); }
       catch (error) { status.textContent = error.message; }
     }
@@ -81,11 +63,10 @@
       const running = state.state === 'running', stopped = state.state === 'stopped';
       const available = running || stopped;
       status.textContent = available ? 'Dedicated Linux computer · ' + state.state :
-        state.detail || 'This McCode host has no provisioned bot computer.';
+        state.detail || 'First start sets up the bot computer automatically. Allow 8 GiB free and enable Windows OpenSSH Client.';
       controls.replaceChildren(action('Refresh', refresh));
-      if (available) controls.append(action(running ? 'Shut down' : 'Start', () =>
+      if (available || state.state === 'unprovisioned') controls.append(action(running ? 'Shut down' : stopped ? 'Start' : 'Set up and start', () =>
         perform(running ? 'stop' : 'start'), running ? undefined : 'primary'));
-      terminal.hidden = !running;
       snapshots.hidden = !available;
       snapshotName.disabled = save.disabled = !stopped;
       snapshotList.replaceChildren(el('h3', 'Snapshots'));
@@ -108,7 +89,7 @@
       try { render(await api('/bot-computer')); }
       catch (error) { status.textContent = error.message; }
     }
-    terminal.hidden = snapshots.hidden = true;
+    snapshots.hidden = true;
     refresh();
   }
 

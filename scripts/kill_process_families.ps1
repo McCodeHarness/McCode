@@ -3,7 +3,9 @@
 # MCP processes are included and may need to be restarted by their owner.
 # The current request ancestry stays alive so the HTTP call can return its result.
 $ErrorActionPreference = 'Stop'
-$logFile = Join-Path $PSScriptRoot '../data/process-cleanup.log'
+$scriptRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$projectRoot = Split-Path -Parent $scriptRoot
+$logFile = Join-Path $projectRoot 'data\process-cleanup.log'
 
 try {
     $processes = @(Get-CimInstance Win32_Process -ErrorAction Stop)
@@ -59,25 +61,10 @@ function Get-ProcessFamily($process) {
     return $null
 }
 
-# Only consider descendants of the McCode server that launched this script.
-$serverId = [int]$byPid[[int]$PID].ParentProcessId
-function Test-McCodeChild($process) {
-    $seen = @{}
-    while ($process) {
-        $parentId = [int]$process.ParentProcessId
-        if (-not $parentId -or $seen.ContainsKey($parentId)) { return $false }
-        $seen[$parentId] = $true
-        $parent = $byPid[$parentId]
-        if (-not $parent -or $parent.CreationDate -gt $process.CreationDate) { return $false }
-        if ($parentId -eq $serverId) { return $true }
-        $process = $parent
-    }
-    return $false
-}
 $targets = @()
 foreach ($process in $processes) {
     $family = Get-ProcessFamily $process
-    if ($family -and (Test-McCodeChild $process)) { $targets += [pscustomobject]@{ Process = $process; Family = $family; Depth = (Get-ProcessDepth $process) } }
+    if ($family) { $targets += [pscustomobject]@{ Process = $process; Family = $family; Depth = (Get-ProcessDepth $process) } }
 }
 
 $counts = @{}
@@ -101,7 +88,7 @@ Start-Sleep -Milliseconds 300
 try {
     foreach ($process in @(Get-CimInstance Win32_Process -ErrorAction Stop)) {
         $family = Get-ProcessFamily $process
-        if ($family -and (Test-McCodeChild $process)) {
+        if ($family) {
             if (-not $remaining.ContainsKey($family)) { $remaining[$family] = 0 }
             $remaining[$family]++
         }

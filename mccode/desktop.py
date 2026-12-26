@@ -1,4 +1,3 @@
-import asyncio
 """Native McCode window: chat workspace plus a real embedded Chromium browser."""
 import os,sys,json,time,subprocess,urllib.request,urllib.parse
 from pathlib import Path
@@ -133,8 +132,8 @@ class VoiceStudioStartup(QRunnable):
 
 class CrawlerStartup(QRunnable):
     """Launch File Scout once and wait without blocking the desktop UI."""
-    def __init__(self,timeout=600):
-        super().__init__();self.timeout=timeout;self.signals=PollSignals()
+    def __init__(self,script,timeout=600):
+        super().__init__();self.script=Path(script);self.timeout=timeout;self.signals=PollSignals()
     @staticmethod
     def ready():
         try:
@@ -145,12 +144,8 @@ class CrawlerStartup(QRunnable):
         result={'ready':False}
         try:
             if not self.ready():
-                from .crawler_tool import ensure_service
-                import httpx
-                async def start_service():
-                    async with httpx.AsyncClient(timeout=4) as client:
-                        await ensure_service(client)
-                asyncio.run(start_service())
+                from .crawler_tool import start_worker
+                start_worker()
             deadline=time.monotonic()+self.timeout
             while time.monotonic()<deadline:
                 if self.ready():result={'ready':True};break
@@ -242,12 +237,40 @@ class Window(QMainWindow):
         self.new_tab(BASE+'/browser-home');self.hide_right_column()
         toolbar=self.addToolBar('McCode²');toolbar.setMovable(False)
         menu=QAction('☰',self);menu.setToolTip('Open navigation');menu.triggered.connect(lambda:self.chat.page().runJavaScript("document.querySelector('#menuBtn').click()"));toolbar.addAction(menu)
+        from . import onboarding
+        more=QToolButton()
+        more.setText('Tools')
+        more.setToolTip('Find files, work with audio, manage devices and protect messages')
+        more.setPopupMode(QToolButton.InstantPopup)
+        actions=QMenu(more)
+        more.setMenu(actions)
+        toolbar.addWidget(more)
+        tips={'Bots':'Create helpers and give them assignments','Browser':'Browse a website beside your chat',
+              'PC Assist':'Ask for on-screen guidance or allow the model to act for you',
+              r'Encrypt\Decrypt':'Protect or unlock a message with a password or a key',
+              'Crawler':'Find files across folders and drives','Decompile':'Inspect how a compiled app is put together',
+              'CyberSecurity':'Review your project for security issues','Voice Studio':'Turn text into speech and manage voices'}
+        actions.setToolTipsVisible(True)
         def add_chip(title, callback):
             action = QAction(title, self)
             action.setObjectName('McCode' + title.replace(' ', ''))
             action.triggered.connect(lambda checked=False: callback())
-            toolbar.addAction(action)
+            action.setToolTip(tips.get(title,title))
+            (toolbar if title in ('PC Assist','Bots','Browser') else actions).addAction(action)
+        actions.addAction('Connect devices…', lambda: onboarding.launch(self)).setToolTip('Pair a phone or connect another computer')
+        actions.addSeparator()
 
+        from .assist_host import AssistHost
+        self.pc_assist=AssistHost(self)
+        add_chip('PC Assist',self.pc_assist.toggle)
+        from .pid_overlay import IdentifyPID
+        self.pid_overlay=IdentifyPID(self,self.send_window_reference)
+        self.identify_pid=QAction('Identify PID',self)
+        self.identify_pid.setCheckable(True)
+        self.identify_pid.setToolTip('Show PID badges on Windows applications. Click a badge to send the title, app, PID and HWND to the current model. Grouped buttons open a picker.')
+        self.identify_pid.toggled.connect(self.pid_overlay.toggle)
+        actions.addAction(self.identify_pid)
+        QApplication.instance().aboutToQuit.connect(lambda:self.pid_overlay.toggle(False))
         add_chip('Bots', lambda: self.open_workspace_panel('botsBtn'))
         add_chip('Browser', self.show_browser)
         tor_action = QAction('Tor Browser', self)
@@ -267,6 +290,10 @@ class Window(QMainWindow):
         add_chip('CyberSecurity', lambda: self.show_right_tool(self.cybersecurity_view))
         add_chip('Voice Studio', self.open_voicestudio)
         spacer=QWidget();spacer.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Preferred);toolbar.addWidget(spacer)
+        self.models_button = QPushButton('Models')
+        self.models_button.setToolTip('Search and star models (Alt+M)')
+        self.models_button.clicked.connect(lambda: self.chat.page().runJavaScript("document.querySelector('#profileSwitch')?.click()"))
+        toolbar.addWidget(self.models_button)
         self.model_dot = QPushButton('●')
         self.model_dot.setObjectName('McCodeModelTest')
         self.model_dot.setFixedWidth(22)
@@ -278,9 +305,10 @@ class Window(QMainWindow):
         self.paint_model_dot('')
         self.model_selector=QPushButton('Choose a model ▾')
         self.model_selector.setObjectName('McCodeModelSelector')
-        self.model_selector.setMinimumWidth(220)
-        self.model_selector.setMaximumWidth(270)
-        self.model_selector.clicked.connect(lambda: self.chat.page().runJavaScript("document.querySelector('#profileSwitch')?.click()"))
+        self.model_selector.setMinimumWidth(156)
+        self.model_selector.setMaximumWidth(235)
+        self.model_selector.clicked.connect(lambda: self.chat.page().runJavaScript(
+            "JSON.stringify(window.mcQuickModels?.() || [])", self.show_quick_models))
         toolbar.addWidget(self.model_selector)
         self.fallback=QCheckBox('Fallback');self.fallback.setObjectName('McCodeFallback');self.fallback.setToolTip('Fall back to another model when the selected model is unavailable');self.fallback.clicked.connect(lambda checked:self.chat.page().runJavaScript("(()=>{const e=document.querySelector('#autoFallbackTop');e.checked="+json.dumps(checked)+";e.dispatchEvent(new Event('change'))})()"));toolbar.addWidget(self.fallback)
         access=QLabel('FULL ACCESS');access.setObjectName('McCodeAccess');toolbar.addWidget(access)
@@ -294,6 +322,7 @@ class Window(QMainWindow):
         self.backend_failure_count=0
         self.backend_health_timer=QTimer(self);self.backend_health_timer.timeout.connect(self.check_backend);self.backend_health_timer.start(5000)
         self.timer=QTimer(self);self.timer.timeout.connect(self.poll);self.timer.start(500)
+        self.closing=False
 
     @staticmethod
     def _prepare_spell_dictionary(directory):
@@ -328,6 +357,7 @@ class Window(QMainWindow):
 
     def backend_health_result(self,alive):
         self.backend_probe_pending=False
+        if self.closing:return
         if alive:
             if self.backend_failure_count:
                 self.setWindowTitle('McCode²')
@@ -354,6 +384,74 @@ class Window(QMainWindow):
             try:
                 with (DATA/'backend-supervisor.log').open('a',encoding='utf-8') as log:log.write(f'Backend restart failed: {type(exc).__name__}: {exc}\n')
             except OSError:pass
+
+    def show_quick_models(self, result):
+        from PySide6.QtCore import QPoint, QSize
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QListWidget, QListWidgetItem
+
+        if not result or not self.isVisible():
+            return
+        entries = json.loads(result)
+        if not entries:
+            return
+        anchor = self.model_selector
+        menu = QListWidget(self)
+        menu.setObjectName('QuickModels')
+        menu.setWindowFlags(Qt.WindowType.Popup)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.setAccessibleName('Model profiles')
+        menu.setStyleSheet('''
+            #QuickModels {background:#201525;color:#f2e7f6;border:1px solid #75577e;padding:4px}
+            #QuickModels::item {padding:6px 9px;border-radius:4px}
+            #QuickModels::item:hover,#QuickModels::item:selected {background:#46294d}
+        ''')
+        menu.setTextElideMode(Qt.TextElideMode.ElideRight)
+        menu.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        previous_star = False
+        for entry in entries:
+            if previous_star and not entry['starred']:
+                divider = QListWidgetItem(menu)
+                divider.setFlags(Qt.ItemFlag.NoItemFlags)
+                divider.setSizeHint(QSize(1, 13))
+                line = QWidget()
+                line.setStyleSheet('background:#89648f')
+                menu.setItemWidget(divider, line)
+            previous_star = entry['starred']
+            row = QListWidgetItem(('★  ' if entry['starred'] else '') + entry['name'], menu)
+            row.setData(Qt.ItemDataRole.UserRole, entry['id'])
+            row.setToolTip(entry['name'] + ' · ' + (entry['title'] or 'Not tested yet'))
+            if entry['health'] == 'profile-up':
+                font = row.font()
+                font.setBold(True)
+                row.setFont(font)
+            elif entry['health'] == 'profile-down':
+                row.setForeground(QColor('#a49da9'))
+            if entry['selected']:
+                menu.setCurrentItem(row)
+
+        def choose(row):
+            model_id = row.data(Qt.ItemDataRole.UserRole)
+            if not model_id or not menu.isVisible():
+                return
+            menu.close()
+            self.chat.page().runJavaScript(
+                "(()=>{const p=document.querySelector('#profile'), id=" + json.dumps(model_id) +
+                ";if([...p.options].some(o=>o.value===id)){p.value=id;p.dispatchEvent(new Event('change',{bubbles:true}))}})()")
+        menu.itemClicked.connect(choose)
+        menu.itemActivated.connect(choose)
+        bounds = anchor.screen().availableGeometry()
+        origin = anchor.mapToGlobal(QPoint(0, anchor.height() + 3))
+        width = min(460, max(310, menu.sizeHintForColumn(0) + 44), bounds.width())
+        height = min(460, len(entries) * max(30, menu.sizeHintForRow(0)) + 26, bounds.height())
+        x = max(bounds.left(), min(origin.x(), bounds.right() - width))
+        y = origin.y()
+        if y + height > bounds.bottom():
+            y = max(bounds.top(), y - height - anchor.height() - 6)
+        menu.setGeometry(x, y, width, height)
+        menu.show()
+        menu.setFocus()
+        menu.scrollToTop()
 
     def sync_toolbar(self,result):
         self.toolbar_sync_pending=False
@@ -489,7 +587,7 @@ class Window(QMainWindow):
         self.crawler_view.setHtml(self._tool_status_html('Starting Crawler','Starting File Scout in the background. McCode will keep checking until it is ready.'))
         self.statusBar().showMessage('Starting Crawler · waiting for File Scout…')
         if not self.crawler_start_pending:
-            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup();self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
+            self.crawler_start_pending=True;self.crawler_start_job=CrawlerStartup(ROOT/'Start-File-Scout.ps1');self.crawler_start_job.signals.finished.connect(self.crawler_start_finished);QThreadPool.globalInstance().start(self.crawler_start_job)
         return self.crawler_view
     def crawler_start_finished(self,result):
         self.crawler_start_pending=False;self.crawler_ready=bool(result.get('ready'))
@@ -597,12 +695,37 @@ class Window(QMainWindow):
                 except Exception as exc:self.post('/api/desktop/result',{'id':cmd['id'],'error':str(exc)})
         except Exception:pass
 
+    def send_window_reference(self,text):
+        url=self.chat.url()
+        if url.scheme()!='http' or url.host()!='127.0.0.1' or url.port()!=5123 or url.path()!='/':
+            self.statusBar().showMessage('Open the McCode chat before sending a window reference.',5000)
+            return
+        script="if(location.origin==="+json.dumps(BASE)+" && location.pathname==='/')window.mcIdentifyPID?.("+json.dumps(text)+")"
+        self.chat.page().runJavaScript(script)
+        if self.isMinimized():self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
     def closeEvent(self,event):
+        wizard=getattr(self,'_onboarding_wizard',None)
+        if wizard and wizard.job is not None:
+            event.ignore()
+            self.statusBar().showMessage('Wait for device setup to finish before closing.',5000)
+            return
+        self.closing=True
+        self.timer.stop()
+        self.backend_health_timer.stop()
+        self.pc_assist.shutdown()
+        self.pid_overlay.toggle(False)
         self.tor_float.hide()
         self.tor_panel.shutdown()
+        try:self.post('/api/desktop/shutdown',{})
+        except Exception:pass
         super().closeEvent(event)
 
 def main():
+    from mccode.elevation import require_admin
+    require_admin()
     from .process_guard import arm
     arm()
     try:
@@ -621,6 +744,11 @@ def main():
     def activate():
         connection=local_server.nextPendingConnection();connection.close();window.showNormal();window.raise_();window.activateWindow()
     local_server.newConnection.connect(activate)
-    window.show();sys.exit(app.exec())
+    window.show()
+    from PySide6.QtCore import QSettings
+    from . import onboarding
+    if not QSettings('McCode2','DeviceSetup').value('done',False,type=bool):
+        QTimer.singleShot(1100,lambda:onboarding.launch(window))
+    sys.exit(app.exec())
 
 if __name__=='__main__':main()

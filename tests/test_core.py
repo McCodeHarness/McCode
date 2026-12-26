@@ -145,7 +145,7 @@ def test_stop_and_repair_interrupted_chat(tmp_path,monkeypatch):
     from mccode import server
     from test_agent import configured
     monkeypatch.setattr(store,'DATA',tmp_path)
-    store.save_config(configured(tmp_path))
+    store.save_config(configured(tmp_path)|{'h2_enabled':True})
     store.save_chat('interrupted','Interrupted',[{'role':'user','content':'Test'},{'role':'assistant','tool_calls':[{'id':'unfinished','type':'function','function':{'name':'terminal','arguments':'{}'}}]}])
     async def pending(cfg,task_text,emit,*,profile=None,history=None,control=None,goal=None):
         await asyncio.sleep(30)

@@ -1,9 +1,9 @@
 """Single-process McCode app: embedded server + desktop window.
 
 When frozen by PyInstaller the exe runs this entry point: it reuses a live
-server on 127.0.0.1:5123 if present, otherwise spawns `McCodeApp --serve`
-(a uvicorn child process that survives this window's lifecycle), then opens
-the Qt desktop window.
+server on 127.0.0.1:5123 if present, otherwise spawns `McCodeApp --serve`,
+then opens the Qt desktop window. The server follows desktop heartbeats and
+shuts down after the last desktop window closes.
 """
 import os, subprocess, sys, time, urllib.request
 from pathlib import Path
@@ -34,10 +34,36 @@ def serve():
         sys.stderr = open(DATA/'packaged-server-error.log', 'a', encoding='utf-8', buffering=1)
     import uvicorn
     from mccode.server import app
-    uvicorn.run(app, host='127.0.0.1', port=5123, loop='asyncio', log_level='warning')
+    from mccode import desktop_state
+    config=uvicorn.Config(app, host='127.0.0.1', port=5123, loop='asyncio', log_level='warning')
+    server=uvicorn.Server(config)
+    desktop_state.start_watchdog(server)
+    try:
+        server.run()
+    finally:
+        desktop_state.detach_server(server)
+
+
+def stop_process_tree(process,grace=7.0):
+    try:
+        process.wait(timeout=grace)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    if os.name=='nt':
+        subprocess.run(['taskkill','/PID',str(process.pid),'/T','/F'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10)
+        return
+    try:
+        process.terminate()
+        process.wait(timeout=2)
+    except Exception:
+        try:process.kill()
+        except Exception:pass
 
 
 def main():
+    from mccode.elevation import require_admin
+    require_admin()
     try:
         from mccode.process_guard import arm
         arm()
@@ -53,18 +79,27 @@ def main():
     if '--serve' in sys.argv:
         serve()
         return
-    if not server_up():
-        kwargs = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
-        command=[sys.executable,'--serve'] if getattr(sys,'frozen',False) else [sys.executable,'-m','mccode.app_entry','--serve']
-        child=subprocess.Popen(command, **kwargs)
-        for _ in range(200):
-            if server_up():
-                break
-            if child.poll() is not None:break
-            time.sleep(0.1)
-        if not server_up():raise RuntimeError('McCode server did not start. See data/packaged-server-error.log.')
-    from mccode.desktop import main as desktop_main
-    desktop_main()
+    server_process=None
+    exit_code=0
+    try:
+        if not server_up():
+            kwargs = {'creationflags': subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+            command=[sys.executable,'--serve'] if getattr(sys,'frozen',False) else [sys.executable,'-m','mccode.app_entry','--serve']
+            server_process=subprocess.Popen(command, **kwargs)
+            for _ in range(200):
+                if server_up():
+                    break
+                if server_process.poll() is not None:break
+                time.sleep(0.1)
+            if not server_up():raise RuntimeError('McCode server did not start. See data/packaged-server-error.log.')
+        from mccode.desktop import main as desktop_main
+        try:
+            desktop_main()
+        except SystemExit as exc:
+            exit_code=exc.code if isinstance(exc.code,int) else 0
+    finally:
+        if server_process is not None:stop_process_tree(server_process)
+    raise SystemExit(exit_code)
 
 
 if __name__ == '__main__':

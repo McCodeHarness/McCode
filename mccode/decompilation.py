@@ -16,13 +16,36 @@ ALLOWED_EXTENSIONS = {'.exe','.dll','.sys','.bin','.elf','.so','.dylib','.o','.o
 MAX_BINARY_SIZE = 2 * 1024 * 1024 * 1024
 JOBS: dict[str, dict] = {}
 LOCK = threading.Lock()
-GHIDRA_ROOT = Path(os.environ.get('MCCODE_GHIDRA_HOME', r'E:\Tools\Ghidra\ghidra_12.2_PUBLIC'))
+MAX_MEMORY_JOBS = 40
+TERMINAL_STATES = {'complete', 'failed'}
+def _runtime_root() -> Path:
+    if os.name == 'nt' and os.environ.get('LOCALAPPDATA'):
+        return Path(os.environ['LOCALAPPDATA']) / 'McCodeHarness' / 'runtimes'
+    return Path.home() / '.mccode-runtimes'
+
+
+_RUNTIME_ROOT = _runtime_root()
+GHIDRA_ROOT = Path(os.environ.get('MCCODE_GHIDRA_HOME', str(_RUNTIME_ROOT / 'ghidra-2c2cd776db3c')))
 _GHIDRA_LAUNCHER = GHIDRA_ROOT / 'support' / 'analyzeHeadless.bat'
 if not _GHIDRA_LAUNCHER.is_file() and (GHIDRA_ROOT / 'Ghidra' / 'support' / 'analyzeHeadless.bat').is_file():
     GHIDRA_ROOT = GHIDRA_ROOT / 'Ghidra'
-GHIDRA_JAVA_HOME = Path(os.environ.get('MCCODE_GHIDRA_JAVA_HOME', r'E:\Tools\OpenJDK25\jdk-25.0.5+8'))
-APK_TOOL_HOME = Path(os.environ.get('MCCODE_APK_TOOL_HOME', r'C:\APK Easy Tool'))
+GHIDRA_JAVA_HOME = Path(os.environ.get('MCCODE_GHIDRA_JAVA_HOME', str(_RUNTIME_ROOT / 'java-849d380ab0a6')))
+APK_TOOL_HOME = Path(os.environ.get('MCCODE_APK_TOOL_HOME', str(_RUNTIME_ROOT / 'apktool-dbf930b076c6')))
 
+
+
+def _prune_jobs_locked() -> None:
+    """Keep active analyses plus a bounded completed history in memory."""
+    if len(JOBS) <= MAX_MEMORY_JOBS:
+        return
+    removable = sorted(
+        (job for job in JOBS.values() if job.get('status') in TERMINAL_STATES),
+        key=lambda job: job.get('finished_at') or job.get('started_at') or '',
+    )
+    for job in removable:
+        if len(JOBS) <= MAX_MEMORY_JOBS:
+            break
+        JOBS.pop(job.get('id'), None)
 
 def _apktool_jar() -> Path | None:
     jars = sorted((APK_TOOL_HOME / 'Apktool').glob('apktool*.jar')) if (APK_TOOL_HOME / 'Apktool').is_dir() else []
@@ -95,6 +118,17 @@ def start_analysis(path_value: str, criterion: str = '', workspace_override: str
         tool = 'apktool' if binary.suffix.lower() == '.apk' else 'ghidra'
     if tool not in ('ghidra', 'apktool'):
         raise ValueError("Analysis tool must be 'ghidra' or 'apktool'.")
+    global GHIDRA_ROOT, GHIDRA_JAVA_HOME, APK_TOOL_HOME
+    if os.name=='nt':
+        from .analysis_setup import ensure
+        if tool=='apktool':
+            if not _apktool_jar():APK_TOOL_HOME=ensure('apktool')
+            if not _java_executable():GHIDRA_JAVA_HOME=ensure('java')
+        else:
+            status=installation()
+            if not status['installed']:GHIDRA_ROOT=ensure('ghidra')
+            if not status['java_supported'] or not (GHIDRA_JAVA_HOME/'bin/java.exe').is_file():
+                GHIDRA_JAVA_HOME=ensure('java')
     if tool == 'apktool':
         apk = _apk_tool()
         if not apk['ready']:
@@ -113,6 +147,7 @@ def start_analysis(path_value: str, criterion: str = '', workspace_override: str
     job = {'id': job_id, 'status': 'queued', 'tool': tool, 'binary': str(binary), 'criterion': criterion[:2000], 'started_at': datetime.now(timezone.utc).isoformat(), 'job_dir': str(job_dir), 'output': '', 'error': ''}
     with LOCK:
         JOBS[job_id] = job
+        _prune_jobs_locked()
     runner = _run_apktool if tool == 'apktool' else _run
     threading.Thread(target=runner, args=(job_id, binary, project_dir, export_dir), daemon=True, name=tool.title()+'-'+job_id[:8]).start()
     return {key: value for key, value in job.items() if key not in {'job_dir'}}

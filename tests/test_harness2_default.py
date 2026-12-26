@@ -14,13 +14,13 @@ def no_jev_configured(workspace):
 
 
 def h2_configured(workspace):
-    cfg=no_jev_configured(workspace)
+    cfg=no_jev_configured(workspace) | {'h2_enabled':True}
     cfg['profiles'].append({'id':'jev','name':'JEV','provider':'test','model':'jev-model'})
     return cfg
 
 
-@pytest.mark.parametrize('requested', [None, False])
-def test_launch_uses_harness2_when_omitted_or_false(tmp_path, monkeypatch, requested):
+@pytest.mark.parametrize('requested', [None, True])
+def test_launch_uses_harness2_when_opted_in(tmp_path, monkeypatch, requested):
     monkeypatch.setattr(store, 'DATA', tmp_path)
     store.save_config(h2_configured(tmp_path))
     calls=[]
@@ -45,6 +45,27 @@ def test_launch_uses_harness2_when_omitted_or_false(tmp_path, monkeypatch, reque
     assert task=='ordinary task' and profile is None and goal is None
     assert history[-1]=={'role':'user','content':'ordinary task'}
     assert control.chat_id=='always-on'
+
+
+@pytest.mark.parametrize('saved,requested', [(True, False), (False, None), (None, None)])
+def test_unchecked_runs_single_agent_without_judge(tmp_path, monkeypatch, saved, requested):
+    monkeypatch.setattr(store, 'DATA', tmp_path)
+    store.save_config(no_jev_configured(tmp_path) | ({'h2_enabled':saved} if saved is not None else {}))
+    calls=[]
+    async def single(cfg, messages, emit, **kwargs):
+        calls.append(cfg['h2_enabled'])
+        return 'done'
+    monkeypatch.setattr(server, 'run_agent', single)
+    async def work():
+        request={'message':'ordinary task','chat_id':'direct'}
+        if requested is not None:
+            request['harness2']=requested
+        result=await server.launch_run(request)
+        assert result['harness2'] is False
+        await server.RUNS[result['run_id']]['task']
+    asyncio.run(work())
+    assert calls==[False]
+    assert store.config()['h2_enabled'] is bool(saved)
 
 
 def test_launch_forwards_goal_history_and_routes_followups_to_harness2(tmp_path, monkeypatch):
@@ -82,7 +103,7 @@ def test_launch_forwards_goal_history_and_routes_followups_to_harness2(tmp_path,
 
 def test_parallel_launch_requires_configured_jev_before_creating_chat(tmp_path,monkeypatch):
     monkeypatch.setattr(store,'DATA',tmp_path)
-    store.save_config(no_jev_configured(tmp_path))
+    store.save_config(no_jev_configured(tmp_path) | {'h2_enabled':True})
     async def work():
         with pytest.raises(server.HTTPException) as error:
             await server.launch_run({'message':'must not start without JEV','chat_id':'no-jev'})

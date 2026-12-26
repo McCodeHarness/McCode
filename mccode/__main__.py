@@ -1,3 +1,5 @@
+from mccode.elevation import require_admin
+require_admin()
 from .process_guard import arm
 arm()
 import uvicorn

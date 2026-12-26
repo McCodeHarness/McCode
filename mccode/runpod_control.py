@@ -1111,8 +1111,6 @@ class RunPodController:
             await asyncio.sleep(15)
 
     async def startup(self):
-        await self.refresh_billing(force=True)
-        recovered_stop_confirmed=False
         invalid_session_record=False
         if self.path.exists():
             try:
@@ -1136,7 +1134,6 @@ class RunPodController:
             if self.session and self.session.get('stopping'):
                 self.phase='Recovering pending RunPod shutdown; checking remote EXITED state'
                 await self.stop('Recovering pending shutdown')
-                recovered_stop_confirmed=not self.session and self.remote_status=='EXITED'
             elif self.session:
                 adopted = False
                 v = settings()
@@ -1182,16 +1179,14 @@ class RunPodController:
                     self.session['stopping'] = True
                     self.phase = 'Recovering interrupted session; confirming Pod shutdown'
                     await self.stop('Recovering interrupted session')
-                    recovered_stop_confirmed=not self.session and self.remote_status=='EXITED'
         if not self.session:
             if self.replacement_path.exists():
                 resolved=await self.reconcile_replacement_intent()
                 if not resolved:
                     self.task = asyncio.create_task(self.loop())
                     return
-            if not recovered_stop_confirmed:await self.inspect_unmanaged_pod()
             if invalid_session_record:
-                self.error='Saved RunPod session record is invalid; it was preserved. The configured Pod status was checked read-only.'
+                self.error='Saved RunPod session record is invalid; it was preserved. The configured Pod status is being checked read-only in the background.'
             try:
                 saved=json.loads(self.last_error_path.read_text('utf-8'))
                 if (self.remote_status=='EXITED' and time.time()-float(saved.get('time') or 0)<86400

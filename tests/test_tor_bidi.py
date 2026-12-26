@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 import types
@@ -5,6 +6,15 @@ import types
 import pytest
 
 from mccode import tor_bidi, tor_window
+
+
+@pytest.mark.parametrize('host', [b'localhost', b'127.0.0.1', b'[::1]'])
+def test_record_endpoint_accepts_firefox_loopback_addresses(monkeypatch, tmp_path, host):
+    endpoint = tmp_path / 'endpoint.json'
+    monkeypatch.setattr(tor_bidi, 'ENDPOINT_FILE', endpoint)
+    stream = io.BytesIO(b'noise\nWebDriver BiDi listening on ws://' + host + b':43210\n')
+    tor_bidi.record_endpoint(types.SimpleNamespace(pid=123), stream)
+    assert json.loads(endpoint.read_text(encoding='utf-8')) == {'port': 43210, 'launcher_pid': 123}
 
 
 class FakeSocket:

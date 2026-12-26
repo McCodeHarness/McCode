@@ -10,6 +10,12 @@ BASE='http://127.0.0.1:5127'
 ALLOWED={'file_name','extensions','web_text','terms','seeds','start_date','end_date','date_policy','repeat_seconds','max_pages_per_cycle','concurrency','search_provider'}
 _lock=asyncio.Lock()
 
+def start_worker():
+    from .tools import python_executable,hidden_process_options
+    directory=ROOT/'data';directory.mkdir(exist_ok=True)
+    with (directory/'file-scout.stdout.log').open('ab') as out,(directory/'file-scout.stderr.log').open('ab') as err:
+        subprocess.Popen([python_executable(('httpx','fastapi','uvicorn','websockets','playwright','bs4')),'-m','tools.file_crawler.server'],cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=out,stderr=err,**hidden_process_options())
+
 async def ensure_service(client):
     try:
         response=await client.get(BASE+'/api/state');response.raise_for_status();return response.json()
@@ -18,10 +24,7 @@ async def ensure_service(client):
         try:
             response=await client.get(BASE+'/api/state');response.raise_for_status();return response.json()
         except httpx.ConnectError:pass
-        from .tools import python_executable,hidden_process_options
-        directory=ROOT/'data';directory.mkdir(exist_ok=True)
-        with (directory/'file-scout.stdout.log').open('ab') as out,(directory/'file-scout.stderr.log').open('ab') as err:
-            subprocess.Popen([python_executable(),'-m','tools.file_crawler.server'],cwd=str(ROOT),stdin=subprocess.DEVNULL,stdout=out,stderr=err,**hidden_process_options())
+        await asyncio.to_thread(start_worker)
         for _ in range(40):
             await asyncio.sleep(.25)
             try:

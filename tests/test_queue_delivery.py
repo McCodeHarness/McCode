@@ -43,3 +43,25 @@ def test_steer_next_endpoint_wakes_active_run(tmp_path,monkeypatch):
  assert r.status_code==200 and control.signalled
  assert r.json()['items'][0]['kind']=='steer'
  assert events[0]['type']=='queue_state'
+
+@pytest.mark.parametrize('mode', [None, 'steer', 'queue'])
+def test_only_explicit_queue_defers_active_message(tmp_path, monkeypatch, mode):
+ from fastapi.testclient import TestClient
+ from mccode import server
+ monkeypatch.setattr(store,'DATA',tmp_path)
+ monkeypatch.setattr(server,'get_chat',lambda _: {'workspace':str(tmp_path)})
+ events=[]
+ control=chat_queue.Steering('chat')
+ async def emit(event):events.append(event)
+ monkeypatch.setattr(server,'active_chat_run',lambda _:('fixture',{'control':control,'emit':emit}))
+ chat_queue.pause('chat',True)
+ payload={'message':'adjust now'}
+ if mode:payload['mode']=mode
+ r=TestClient(server.app).post('/api/chats/chat/messages',headers={'X-McCode':'1'},json=payload)
+ assert r.status_code==200,r.text
+ assert r.json()['queued'] is (mode=='queue')
+ assert control.changed.is_set() is (mode!='queue')
+ assert chat_queue.listing('chat')['items'][0]['kind']==(mode or 'steer')
+ if mode!='queue':
+  assert [item['message'] for item in control.drain()]==['adjust now']
+  assert not chat_queue.listing('chat')['items']

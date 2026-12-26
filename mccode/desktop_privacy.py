@@ -26,7 +26,7 @@ class Job(QRunnable):
     def run(self):
         try:
             result = self.task()
-        except (OSError, RuntimeError, ValueError) as exc:
+        except Exception as exc:
             self.signals.finished.emit(None, str(exc))
         else:
             self.signals.finished.emit(result, '')
@@ -119,7 +119,38 @@ class ClipboardDialog(QDialog):
         self.editor.textChanged.connect(self.edited)
         for check in (self.sign, self.own, self.others, self.password):
             check.toggled.connect(self.update_controls)
-        self.start('Reading local keys…', lambda: (clipboard_pgp.key_choices(), None), self.loaded)
+        self.setup_gpg = QPushButton('Set up GnuPG…')
+        self.setup_gpg.clicked.connect(self.offer_gpg)
+        layout.addWidget(self.setup_gpg)
+        self.setup_gpg.hide()
+        try:
+            clipboard_pgp._gpg_executable()
+        except RuntimeError:
+            self.setup_gpg.show()
+            QTimer.singleShot(150, lambda: self.offer_gpg() if self.isVisible() else None)
+            self.status.setText('GnuPG is required. Install it to use OpenPGP. Kleopatra is optional.')
+            self.update_controls()
+        else:
+            self.start('Reading local keys…', lambda: (clipboard_pgp.key_choices(), None), self.loaded)
+
+    def offer_gpg(self):
+        from PySide6.QtWidgets import QMessageBox
+        from . import first_use
+        try:
+            clipboard_pgp._gpg_executable()
+        except RuntimeError:
+            if QMessageBox.question(self, 'Set up GnuPG',
+                    'Download the official GnuPG installer (6 MB), verify its checksum and open the setup wizard?',
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+                return
+        def setup():
+            try:
+                clipboard_pgp._gpg_executable()
+            except RuntimeError:
+                first_use.install('GnuPG')
+            return clipboard_pgp.key_choices(), None
+        self.setup_gpg.setEnabled(False)
+        self.start('Setting up GnuPG… Complete the installer if prompted.', setup, self.loaded)
 
     def edited(self):
         self.status.clear()
@@ -173,6 +204,9 @@ class ClipboardDialog(QDialog):
         self.start('Importing key into the local keyring…', task, self.loaded)
 
     def loaded(self, result, error):
+        self.setup_gpg.setEnabled(True)
+        if not error:
+            self.setup_gpg.hide()
         self.busy = False
         if error:
             self.status.setText(error)
@@ -287,6 +321,8 @@ class TorPanel(QWidget):
         self.install = None
         self.starting = False
         self.rehosting = False
+        self.first_show = True
+        self.lost_checks = 0
         self.attach_timer = QTimer(self)
         self.attach_timer.setInterval(300)
         self.attach_timer.timeout.connect(self.find_window)
@@ -317,7 +353,14 @@ class TorPanel(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
-        self.ensure_embedded()
+        self.open_once()
+
+    def open_once(self):
+        # Qt emits show events on restore and when a foreign window moves
+        # between hosts. Only the initial presentation may start Firefox.
+        if self.first_show and not self.rehosting:
+            self.first_show = False
+            self.ensure_embedded()
 
     def move_to(self, layout):
         self.rehosting = True
@@ -343,7 +386,7 @@ class TorPanel(QWidget):
                 self.starting = False
                 self.show_error(str(exc))
         else:
-            self.ensure_embedded()
+            self.open_once()
 
     def ensure_embedded(self):
         if self.rehosting or self.window_handle() or self.starting:
@@ -352,13 +395,27 @@ class TorPanel(QWidget):
         self.download.hide()
         self.install = tor_browser.find_installation(config())
         if not self.install:
-            self.show_error('Install the official Tor Browser or set MCCODE_TOR_BROWSER_PATH.', missing_install=True)
+            self.status.setText('Downloading and verifying the official Tor Browser…')
+            self.starting = True
+            run_in_background(lambda: tor_browser.install_browser(config()), self.bootstrap_finished)
             return
         self.status.setText('Connecting the Tor Browser window to McCode…')
         self.starting = True
         self.attempts = 0
         self.attach_timer.start()
         run_in_background(lambda: tor_browser.run(config(), {'action': 'launch'}), self.launch_finished)
+
+    def bootstrap_finished(self, result, error):
+        self.starting = False
+        if error:
+            self.show_error(error, missing_install=True)
+            return
+        self.install = result
+        if self.rehosting is True:
+            self.first_show = True
+            return
+        self.status.setText('Tor Browser installed. Connecting it to McCode…')
+        self.ensure_embedded()
 
     def launch_finished(self, result, error):
         if not self.window_handle() and (error or not result.get('browser_running')):
@@ -368,8 +425,13 @@ class TorPanel(QWidget):
 
     def find_window(self):
         if self.rehosting or self.window_handle():
+            self.lost_checks = 0
             return
         if self.browser:
+            # A transient HWND lookup failure must not tear down a live view.
+            self.lost_checks += 1
+            if self.lost_checks < 3:
+                return
             self.detach()
             self.attempts = 0
             self.status.setText('Reconnecting the Tor Browser view…')
@@ -401,6 +463,7 @@ class TorPanel(QWidget):
         container = QWidget.createWindowContainer(window, self)
         container.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         container.setAccessibleName('Embedded Tor Browser')
+        self.lost_checks = 0
         self.browser = (handle, window, container, style, placement)
         self.click_focus = TorClickFocus(self)
         QApplication.instance().installNativeEventFilter(self.click_focus)

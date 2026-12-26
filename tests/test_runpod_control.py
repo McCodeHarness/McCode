@@ -1203,14 +1203,17 @@ def test_startup_tolerates_invalid_session_json_and_checks_pod_read_only(tmp_pat
     c.path.write_text('{not valid json','utf-8')
     preserved=c.path.read_text('utf-8')
     calls=[]
+    checked=asyncio.Event()
     async def refresh_billing(force=False):return None
     async def api(method,pod_id,key,action=None):
         calls.append((method,pod_id,action))
+        checked.set()
         return {'id':pod_id,'status':'EXITED'}
     c.refresh_billing=refresh_billing
     c.api=api
     async def work():
         await c.startup()
+        await asyncio.wait_for(checked.wait(),1)
         await c.shutdown()
     asyncio.run(work())
     assert c.session is None
@@ -1219,4 +1222,30 @@ def test_startup_tolerates_invalid_session_json_and_checks_pod_read_only(tmp_pat
     assert c.path.read_text('utf-8')==preserved
     assert calls==[('GET','pod_123',None)]
 
+def test_startup_without_paid_lease_checks_pod_status_in_background(tmp_path,monkeypatch):
+    c=controller(tmp_path,monkeypatch)
+    c.path.write_text('null','utf-8')
+    network_started=asyncio.Event()
+    release_network=asyncio.Event()
 
+    async def api(method,pod_id,key,action=None):
+        network_started.set()
+        await release_network.wait()
+        return {'id':pod_id,'status':'EXITED'}
+
+    async def refresh_billing(force=False):return None
+    c.refresh_billing=refresh_billing
+    c.api=api
+
+    async def work():
+        try:
+            await asyncio.wait_for(c.startup(),1)
+            assert c.task is not None
+            await asyncio.wait_for(network_started.wait(),1)
+        finally:
+            release_network.set()
+            if c.task:
+                c.task.cancel()
+                await asyncio.gather(c.task,return_exceptions=True)
+
+    asyncio.run(work())

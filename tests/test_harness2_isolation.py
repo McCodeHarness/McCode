@@ -51,8 +51,9 @@ def test_parallel_trials_isolate_absolute_project_writes_until_selection(tmp_pat
         assert label in ('trial1','trial2')
         # The user task names the original absolute file. Before the trial starts,
         # Harness² must make that reference denote this trial's private copy.
-        assert source_file.as_posix() not in history[-1]['content']
-        assert (root/'src'/'app.txt').as_posix() in history[-1]['content']
+        history_text=history[-1]['content'].replace(chr(92),'/').casefold()
+        assert source_file.as_posix().casefold() not in history_text
+        assert (root/'src'/'app.txt').as_posix().casefold() in history_text
         rt=ToolRuntime(cfg,emit,None)
         entered.add(label)
         if len(entered)==2:both_entered.set()
@@ -229,7 +230,8 @@ def test_trial_path_mapper_rewrites_root_mentions_and_confines_writes(tmp_path):
     msys='/' + str(source)[0].lower() + str(source).replace(bs,'/')[2:]
     text=' | '.join([str(target),target.as_posix(),msys+'/src/app.txt',str(target).replace(bs,bs+bs)])
     rewritten=isolation.rewrite_text(text)
-    assert str(source) not in rewritten and source.as_posix() not in rewritten and msys not in rewritten
-    assert rewritten.count(trial.as_posix())==4
+    folded=rewritten.replace(chr(92),'/').casefold()
+    assert str(source).replace(chr(92),'/').casefold() not in folded and source.as_posix().casefold() not in folded and msys.casefold() not in folded
+    assert folded.count(trial.as_posix().casefold())==4
     sibling=str(source)+'-sibling/file.txt'
     assert isolation.rewrite_text(sibling)==sibling

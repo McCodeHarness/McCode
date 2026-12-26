@@ -171,6 +171,9 @@
     const teamButton = button('Start team chat', 'mcr-button mcr-button-team');
     teamButton.setAttribute('aria-describedby', `${scope}-team-help`);
     toolbar.append(addButton, refreshButton, clearManagerButton, teamButton);
+    const missionsButton = button('Bot missions','mcr-button');
+    missionsButton.onclick=()=>{root.closest('dialog')?.close();window.McLab.open('missions-1')};
+    toolbar.append(missionsButton);
     header.append(headingWrap, toolbar);
 
     const teamHelp = el('p', 'mcr-muted mcr-team-help', 'Starts a new chat led by the designated roster manager. Ordinary chats stay ordinary.');

@@ -1,0 +1,217 @@
+McCode² GPU Presenter Kit — local render guide
+================================================
+
+Source basis: LTX-2 pipeline documentation and CLI source supplied with this kit,
+commit c3a7efb18256cba2d76cc32f5b47811d7c9ad642. The renderer invokes the official
+module as a subprocess argument array:
+
+  python -m ltx_pipelines.a2vid_two_stage
+
+No upload, hosted rendering, paid API, account, credential, or model download is
+performed by render.py. The zip is portable input packaging, not a complete runtime.
+
+What the zip contains
+---------------------
+
+  inputs/portrait.jpg or inputs/portrait.png
+  inputs/voice.wav
+  plan.json
+  render.py
+  gpu-guide.txt
+  INSTRUCTIONS.txt
+
+The zip deliberately does not contain LTX-2 weights, the Gemma text encoder, the
+distilled LoRA, the spatial upsampler, Python, ffmpeg, or a GPU driver.
+
+Required local assets
+---------------------
+
+1. A working local LTX-2 repository checkout and its official Python environment.
+   The supplied README describes environment creation from the repository root as:
+
+     uv sync --frozen
+
+   Use the Python version and dependency resolution required by that repository.
+   render.py itself uses only the Python standard library; the Python passed in
+   --python (or the Python used to run render.py when --python is omitted) must be
+   the environment in which ltx_pipelines is importable.
+
+2. Model files appropriate for either monolith or split layout:
+
+   Monolith mode:
+     --checkpoint-path CHECKPOINT.safetensors
+     --gemma-root GEMMA_DIRECTORY
+     --distilled-lora DISTILLED_LORA.safetensors
+     --spatial-upsampler-path UPSAMPLER.safetensors
+
+   Split mode:
+     --transformer-path TRANSFORMER.safetensors
+     --text-encoder-path TEXT_ENCODER.safetensors
+     --video-vae-path VIDEO_VAE.safetensors
+     --audio-vae-path AUDIO_VAE.safetensors
+     --distilled-lora DISTILLED_LORA.safetensors
+     --spatial-upsampler-path UPSAMPLER.safetensors
+
+   --duration-head-path is optional when your split layout includes it. Do not mix
+   --checkpoint-path with --transformer-path. A monolith can use a split text
+   encoder path instead of --gemma-root when that is how your local model set is
+   organized.
+
+3. ffmpeg with the libx264 and AAC encoders. ffprobe is strongly recommended for
+   validation. Put both on PATH or pass --ffmpeg and --ffprobe as full paths.
+
+4. A suitable local GPU and driver. Exact VRAM use depends on the checkpoint,
+   quantization, offload mode, resolution, duration, and LTX version. Portrait
+   1088x1920 generation at 24 fps is demanding. A high-memory CUDA GPU is strongly
+   recommended. CPU-only generation is not a practical expectation. There is no
+   honest universal VRAM number for every supported LTX-2 checkpoint and runtime
+   combination; validate with --dry-run, then test a short clip before rendering
+   60 seconds.
+
+Frame count, chunking, and duration
+-----------------------------------
+
+The final frame rate is fixed at 24 fps. LTX video frame counts use the causal
+grid num_frames = 8k + 1. render.py measures the WAV locally and selects the
+smallest valid grid count whose nominal duration covers the input audio:
+
+   1 second  ->   25 frames
+   5 seconds ->  121 frames
+  10 seconds ->  241 frames
+  30 seconds ->  721 frames
+  60 seconds -> 1441 frames
+
+Because a grid count usually extends slightly beyond the exact WAV duration,
+render.py first creates a temporary PCM conditioning WAV padded with silence only
+up to that grid duration. This padded file is used solely for model conditioning.
+It is not the final soundtrack. The final ffmpeg mux maps your original WAV,
+encodes it as AAC, trims/pads streams to the measured input length, and then
+validates the resulting container when ffprobe is available. AAC and MP4 timing
+have codec/container granularity, so millisecond-level metadata differences can
+remain even though the requested duration is exact.
+
+Generation is explicitly chunked with 97-frame windows, a 25-frame carry, and a
+25-frame crossfade blend. A 60-second clip is about 20 such windows. Chunking
+bounds temporal working size, but it does not make the total compute small: the
+model still has to denoise and refine the whole clip.
+
+Portrait resolution
+-------------------
+
+The official two-stage pipeline expects dimensions divisible by 64. Exact
+1080x1920 is not valid because 1080 is not divisible by 64. render.py therefore
+generates 1088x1920, then uses ffmpeg scale/crop to finish exactly 1080x1920.
+Only four pixels per side are removed when generation succeeds at the planned
+size. Output video is H.264/yuv420p at 24 fps and audio is AAC at 192 kb/s.
+
+Quick start: monolith checkpoint
+--------------------------------
+
+Open a terminal in the extracted zip directory. First validate and print every
+subprocess argument array without rendering:
+
+  python render.py --plan plan.json --ltx-repo /path/to/LTX-2 --checkpoint-path /path/to/checkpoint.safetensors --gemma-root /path/to/gemma --distilled-lora /path/to/distilled_lora.safetensors --spatial-upsampler-path /path/to/spatial_upsampler.safetensors --dry-run
+
+If the official environment Python is not the Python running render.py, add for
+example:
+
+  --python /path/to/LTX-2/.venv/bin/python
+
+On Windows that path is commonly similar to:
+
+  --python C:\path\to\LTX-2\.venv\Scripts\python.exe
+
+When the dry run passes, remove --dry-run and run the same command. Rendering can
+take a very long time, especially for long clips or when offload is enabled.
+
+Quick start: split model layout
+-------------------------------
+
+  python render.py --plan plan.json --ltx-repo /path/to/LTX-2 --transformer-path /path/to/transformer.safetensors --text-encoder-path /path/to/text_encoder.safetensors --video-vae-path /path/to/video_vae.safetensors --audio-vae-path /path/to/audio_vae.safetensors --distilled-lora /path/to/distilled_lora.safetensors --spatial-upsampler-path /path/to/spatial_upsampler.safetensors --dry-run
+
+Remove --dry-run after validation succeeds.
+
+Useful local performance options
+--------------------------------
+
+  --offload cpu
+      Stream weights from CPU RAM. Can reduce GPU memory pressure, often at a
+      very large speed cost.
+
+  --offload disk
+      Lowest-memory streaming mode. Usually slower still and requires enough
+      fast local disk access.
+
+  --quantization fp8-cast
+      Example official quantization policy. Support depends on checkpoint,
+      hardware, kernels, and LTX version. Do not assume every policy works with
+      every model. fp8-scaled-mm and NVFP4 variants have their own requirements.
+
+  --max-batch-size 4
+      May batch guidance passes and reduce layer-streaming transfer overhead,
+      but can increase instantaneous memory use.
+
+  --num-inference-steps N
+      Changes first-stage denoising quality/time trade-off. Leave unset unless
+      you know the checkpoint's expected schedule.
+
+  --video-cfg-guidance-scale X and --a2v-guidance-scale X
+      Advanced guidance controls exposed by the official parser. Extreme values
+      can reduce quality or create artifacts.
+
+  --crf N and --preset NAME
+      Final x264 quality/speed controls. Default CRF 18, preset medium.
+
+  --keep-intermediate
+      Copies the uncropped LTX result beside the final output for inspection.
+
+Rights and suitability constraints
+----------------------------------
+
+Use the kit only with the rights-cleared input described at export: an authorized
+adult, non-public, original fictional presenter portrait and a voice recording
+you own or are fully authorized to use. Keep model licenses, local law, platform
+rules, and disclosure obligations in mind. The local script cannot verify consent
+or provenance; it only records the confirmation made in the browser plan.
+
+Honest output limitations
+-------------------------
+
+* This is not one-click rendering and the browser does not run the model.
+* Lip sync is model-dependent and not guaranteed.
+* Identity can drift, especially with hands, occlusion, exaggerated motion, long
+  clips, low-quality portraits, or prompts inconsistent with the portrait.
+* The first frame is conditioned strongly, but it is not a lossless reconstruction
+  guarantee.
+* Chunk seams can occasionally show continuity or exposure shifts.
+* Very long clips can take hours on some hardware and can fail from memory,
+  thermal, disk, driver, or dependency problems.
+* The final center crop may remove a small amount of edge content.
+* The script validates file existence and basic image/WAV structure, not model
+  correctness or license compatibility.
+
+Troubleshooting
+---------------
+
+"No module named ltx_pipelines":
+  The Python passed with --python is not the official environment or --ltx-repo
+  does not point to the repository root. Run from the environment created by the
+  repository documentation.
+
+"Path not found" or render.py file validation errors:
+  Use absolute local paths while testing. Paths containing spaces are safe because
+  commands are subprocess argument arrays, but they still must exist.
+
+CUDA out of memory:
+  Test a 1-3 second WAV first. Then consider --offload cpu, --offload disk, a
+  supported quantization policy, or a smaller/shorter render. Do not expect all
+  combinations to fit a particular GPU.
+
+ffmpeg/libx264 errors:
+  Install an ffmpeg build that includes libx264 and its AAC encoder, or pass full
+  paths with --ffmpeg and --ffprobe.
+
+Unexpected length:
+  Check the dry-run measured seconds and frame count. Container-level AAC timing
+  can differ by milliseconds; failures above the validation tolerance indicate a
+  bad render or mux and should be investigated rather than ignored.

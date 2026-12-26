@@ -94,10 +94,10 @@ aside details>summary { margin:0; }
 </style>
 <details class="panel" id="archive">
 <summary>Website archive <span class="muted" id="archiveBadge">Local files</span></summary>
-<p class="help">Start at the final homepage URL. File Scout follows public links on that origin, respects robots.txt and saves readable text, headings, descriptions and a link index. It skips scripts, sign-ins and forms. Only numeric pagination and ID parameters are retained.</p>
+<p class="help">Start at the final homepage URL. File Scout automatically uses McCode’s integrated Chromium browser for clearnet sites and Tor Browser for .onion sites. It follows same-origin links, respects robots.txt and saves readable text, headings, descriptions and a link index. It skips scripts, sign-ins and forms. Only numeric pagination and ID parameters are retained.</p>
 <form id="archiveForm">
 <div id="archiveGrid">
-<div><label for="archiveUrl">Homepage</label><input type="url" id="archiveUrl" required placeholder="https://example.com/"></div>
+<div><label for="archiveUrl">Homepage</label><input type="url" id="archiveUrl" required placeholder="https://example.com/ or http://….onion/"></div>
 <div><label for="archiveFolder">Save in a new subfolder of</label><input id="archiveFolder" required placeholder="C:\Archives"></div>
 <div><label for="archiveLimit">URL limit</label><input type="number" id="archiveLimit" required min="1" max="5000" value="500"></div>
 </div>
@@ -165,7 +165,7 @@ async function poll(){try{render(await api('state'))}catch{$('runState').textCon
       }
       $('archiveStart').disabled = s.running;
       $('archiveStop').disabled = !s.running;
-      $('archiveBadge').textContent = s.running ? s.saved + ' saved' : s.state;
+      $('archiveBadge').textContent = s.running ? ((s.browser === 'tor' ? 'Tor · ' : 'Chromium · ') + s.saved + ' saved') : s.state;
       $('archiveStatus').textContent = s.state + (s.output ? ' · ' + s.checked + ' checked · ' +
         s.saved + ' saved · ' + s.skipped + ' skipped · ' + (s.size / 1048576).toFixed(2) + ' MiB' : '');
       $('archivePath').textContent = s.output || '';

@@ -52,14 +52,14 @@ def test_steering_skips_unstarted_tools(tmp_path,monkeypatch):
     asyncio.run(work())
 
 def test_http_queue_runs_in_order_with_separate_profiles(tmp_path,monkeypatch):
-    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path));observed=[]
+    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path)|{'h2_enabled':True});observed=[]
     async def fake_agent(cfg,task_text,emit,*,profile=None,history=None,control=None,goal=None):
         observed.append((task_text,profile));await asyncio.sleep(.15)
         return 'done'
     monkeypatch.setattr(server,'run_task',fake_agent)
     with TestClient(server.app) as client:
         h={'X-McCode':'1'}
-        first=client.post('/api/run',headers=h,json={'message':'first','profile':'main'}).json()
+        first=client.post('/api/run',headers=h,json={'message':'first','profile':'main','harness2':True}).json()
         for text in ('second','third'):
             r=client.post('/api/chats/'+first['chat_id']+'/messages',headers=h,json={'message':text,'mode':'queue','profile':'worker'})
             assert r.status_code==200 and r.json()['queued']

@@ -33,10 +33,26 @@ const fixtureChats=[
  {id:'chat-beta',title:'Beta mobile layout',last_user:'Check the narrow layout',last_assistant:'Narrow layout checked',updated:new Date(Date.now()-360000).toISOString(),message_count:4,workspace:fixtureConfig.workspace}
 ];
 const requestedApiPaths=[];
+const fixtureInnovationSurfaces=['capsules','studio','localization','agentos','egm','color','time','cognition','evolution','release'];
+const fixtureInnovationTitles={
+ 1:'Chained evidence ledger',
+ 8:'Capsule rollback plan',
+ 11:'One-prompt promo pipeline',
+ 21:'Polyglot hardcoded-string scanner',
+ 31:'Visual AGENTS.md builder',
+ 51:'Screen eyedropper',
+ 61:'Whole-file undo timeline',
+ 100:'Complete feature map'
+};
+const fixtureInnovations=Array.from({length:100},(_,index)=>{
+ const n=index+1,surface=fixtureInnovationSurfaces[Math.floor(index/10)];
+ return {n,title:fixtureInnovationTitles[n]||'Fixture capability '+n,description:'Plain fixture description for capability '+n+'.',group:'Fixture group',surface,novel:false};
+});
 
 function jsonResponse(pathname){
  const pathOnly=pathname.replace(/^\/api/,'').split('?')[0];
  if(pathOnly==='/config')return fixtureConfig;
+ if(pathOnly==='/innovations/catalog')return {items:fixtureInnovations};
  if(pathOnly==='/chats')return fixtureChats;
  if(pathOnly==='/runs')return [];
  if(pathOnly==='/mcp/status')return {servers:{'fixture-mcp':{enabled:true,state:'ok',tools:3,active:true}}};
@@ -44,6 +60,7 @@ function jsonResponse(pathname){
  if(pathOnly==='/terminal/state')return {session_id:'fixture-terminal',broker_ready:true,elevated:false,busy:false,events:[],next:0};
  if(pathOnly==='/bot-roster')return {bots:[],manager_id:null};
  if(pathOnly==='/models')return {data:[]};
+ if(pathOnly==='/cybersecurity/tools')return {tools:{nmap:{available:false,path:''},sslscan:{available:true,path:'C:/fixture/sslscan.exe'}},built_in_baseline:true,checked_at:'2026-01-01T00:00:00Z'};
  if(pathOnly==='/skills')return [];
  if(pathOnly==='/history')return {versions:[],baseline:null,current_diff:{files:[]}};
  if(pathOnly==='/files')return {path:fixtureConfig.workspace,parent:'C:/fixture',entries:[]};
@@ -65,8 +82,8 @@ async function serveFixture(req,res){
   res.end(JSON.stringify(body));
   return;
  }
- const relative=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.replace(/^\/static\//,''));
- if(url.pathname!=='/'&&!url.pathname.startsWith('/static/')){
+ const relative=url.pathname==='/'?'index.html':url.pathname.startsWith('/innovations')?'innovations.html':decodeURIComponent(url.pathname.replace(/^\/static\//,''));
+ if(url.pathname!=='/'&&!url.pathname.startsWith('/innovations')&&!url.pathname.startsWith('/static/')){
   res.writeHead(404,{'content-type':'text/plain; charset=utf-8'});res.end('not found');return;
  }
  const file=path.normalize(path.join(webRoot,relative));
@@ -119,6 +136,7 @@ async function openApp(context,size={width:1280,height:820}){
   throw new Error('fixture chats did not render: '+error.message+'\nAPI paths: '+requestedApiPaths.join(', ')+'\nBrowser problems:\n'+problems.join('\n'));
  }
  await page.waitForTimeout(80);
+ page.fixtureProblems=problems;
  return page;
 }
 
@@ -336,5 +354,138 @@ test('manager progress events render one named card per roster worker',async()=>
  assert.deepEqual(await page.locator('.progress-card.complete').count(),2);
  assert.match(await page.locator('.progress-card').first().textContent(),/output\/builder\.txt/);
  assert.match(await page.locator('.progress-card').first().textContent(),/written/);
+ await context.close();
+});
+
+test('unified tool workspace presents all tools without origin labels',async()=>{
+ const context=await browser.newContext();
+ const page=await openApp(context);
+ try{await page.waitForFunction(()=>window.McLab&&window.McLab.list().length===200,null,{timeout:5000})}catch(error){throw new Error(error.message+String.fromCharCode(10)+'fixture problems:'+String.fromCharCode(10)+page.fixtureProblems.join(String.fromCharCode(10)))}
+ const catalog=await page.evaluate(()=>window.McLab.list());
+ assert.equal(catalog.length,200);
+ assert.equal(new Set(catalog.map(tool=>tool.id)).size,200);
+ assert.equal(catalog.filter(tool=>tool.id.startsWith('innovation-')).length,100);
+ assert.equal(catalog.filter(tool=>!tool.id.startsWith('innovation-')).length,100);
+ assert.equal(catalog.filter(tool=>tool.embedded).length,100);
+ for(const tool of catalog){
+  assert.ok(tool.title,'every tool needs a title');
+  assert.ok(tool.description,'every tool needs a plain-language description');
+  assert.ok(tool.suiteTitle,'every tool needs a workspace area');
+ }
+ await page.locator('#mcWorkbench').click();
+ const workspace=page.locator('#toolWorkspace');
+ await assertVisibleWorkspaceOpen(workspace);
+ assert.equal(await workspace.locator('css=input[type=search]').getAttribute('aria-label'),'Search tools');
+ const visibleText=await workspace.evaluate(node=>node.shadowRoot.textContent);
+ assert.doesNotMatch(visibleText,/development preview|experimental catalog|100\s*\+\s*100/i);
+ assert.match(visibleText,/What would you like to do\?/);
+ await workspace.locator('css=input[type=search]').fill('chained evidence');
+ await page.waitForTimeout(80);
+ const firstResult=workspace.locator('css=.tile').first();
+ assert.match(await firstResult.textContent(),/Proof capsules/);
+ assert.match(await firstResult.textContent(),/Chained evidence ledger/);
+ await page.keyboard.press('Enter');
+ assert.match(await workspace.locator('css=article > h2').first().textContent(),/Chained evidence ledger/);
+ assert.match(await workspace.locator('css=article').textContent(),/Proof capsules/);
+ await context.close();
+});
+
+async function assertVisibleWorkspaceOpen(workspace){
+ await workspace.locator('css=dialog[open]').waitFor({state:'attached',timeout:3000});
+ assert.ok(await workspace.evaluate(node=>node.shadowRoot.querySelector('dialog').open));
+}
+
+test('embedded tool deep links expose the exact control in the correct area',async()=>{
+ const context=await browser.newContext();
+ const page=await openApp(context);
+ const problems=[];page.on('pageerror',error=>problems.push(error.message));page.on('console',message=>{if(message.type()==='error')problems.push(message.text())});
+ await page.waitForFunction(()=>window.McLab&&window.McLab.list().length===200);
+ await page.evaluate(()=>window.McLab.open('innovation-8'));
+ const workspace=page.locator('#toolWorkspace');
+ await assertVisibleWorkspaceOpen(workspace);
+ const frameElement=workspace.locator('css=.innovation-frame');
+ await frameElement.waitFor({state:'attached',timeout:3000});
+ const src=await frameElement.getAttribute('src');
+ assert.match(src,/embedded=1/);
+ assert.match(src,/tab=capsules/);
+ assert.match(src,/feature=Capsule\+rollback\+plan/);
+ assert.match(src,/target=capsuleRollback/);
+ const frame=frameElement.contentFrame();
+ const target=frame.locator('#capsuleRollback');
+ await target.waitFor({state:'attached',timeout:5000});
+ assert.equal(await frame.locator('body').evaluate(node=>node.classList.contains('embedded')),true);
+ assert.equal(await frame.locator('.hub-guide').first().isHidden(),true);
+ await page.waitForTimeout(450);
+ assert.equal(await target.evaluate(node=>node.classList.contains('hub-pulse')),true);
+ assert.equal(await workspace.evaluate(node=>node.shadowRoot.querySelector('article').scrollTop),0,'embedded deep links must not hide the tool header');
+ assert.equal(await frame.locator('body').evaluate(()=>document.activeElement&&document.activeElement.id),'capsuleRollback');
+ assert.deepEqual(problems,[]);
+ await context.close();
+});
+
+test('tool workspace supports keyboard opening, pinning, recent tools, and narrow layouts',async()=>{
+ const context=await browser.newContext();
+ const page=await openApp(context,{width:430,height:760});
+ await page.waitForFunction(()=>window.McLab&&window.McLab.list().length===200);
+ await page.keyboard.press('Control+Shift+J');
+ const workspace=page.locator('#toolWorkspace');
+ await assertVisibleWorkspaceOpen(workspace);
+ assert.equal(await workspace.evaluate(node=>node.shadowRoot.activeElement===node.shadowRoot.querySelector('input[type=search]')),true);
+ const navBox=await workspace.locator('css=nav').evaluate(node=>({height:node.getBoundingClientRect().height,scrollWidth:node.scrollWidth,clientWidth:node.clientWidth,overflowX:getComputedStyle(node).overflowX}));
+ assert.ok(navBox.height<70,'mobile domain navigation should be a compact horizontal strip');
+ assert.equal(navBox.overflowX,'auto');
+ assert.ok(navBox.scrollWidth>navBox.clientWidth,'all workspace areas should remain reachable by horizontal scrolling');
+ await workspace.locator('css=input[type=search]').fill('chat distiller');
+ await page.waitForTimeout(80);
+ await workspace.locator('css=.tile .star').first().click();
+ const pinnedCount=await page.evaluate(()=>JSON.parse(localStorage.getItem('mclab:pins')||'[]').length);
+ assert.equal(pinnedCount,1);
+ await workspace.locator('css=.tile button').first().click();
+ assert.match(await workspace.locator('css=article > h2').first().textContent(),/Chat distiller/);
+ await workspace.locator('css=header .brand').click();
+ assert.match(await workspace.evaluate(node=>node.shadowRoot.querySelector('article h2')?.textContent||''),/What would you like to do\?/);
+ await workspace.locator('css=nav button').nth(1).click();
+ assert.match(await workspace.locator('css=.tiles').textContent(),/Chat distiller/);
+ await workspace.locator('css=nav button').nth(2).click();
+ assert.match(await workspace.locator('css=.tiles').textContent(),/Chat distiller/);
+ await page.keyboard.press('Escape');
+ assert.equal(await workspace.evaluate(node=>node.shadowRoot.querySelector('dialog').open),false);
+ await context.close();
+});
+
+test('security review button opens the styled CyberSecurity workbench',async()=>{
+ const context=await browser.newContext();
+ const page=await openApp(context);
+ await page.getByRole('tab',{name:'Tools',exact:true}).click();
+ await page.locator('#securityReviewBtn').click();
+ const dialog=page.locator('#csCyberSecurityDialog');
+ await dialog.waitFor({state:'attached',timeout:3000});
+ assert.equal(await dialog.evaluate(node=>node.open),true);
+ assert.equal(await page.locator('.cs-workbench').count(),1);
+ assert.equal(await page.locator('.cs-workbench [data-tab]').count(),8);
+ assert.ok(await page.locator('#csTarget').isVisible());
+ assert.ok(await page.locator('#csAuthorized').isVisible());
+ const presentation=await page.evaluate(()=>{
+  const workbench=document.querySelector('.cs-workbench');
+  const card=document.querySelector('.cs-card');
+  const dialogNode=document.getElementById('csCyberSecurityDialog');
+  const workbenchStyle=getComputedStyle(workbench);
+  const cardStyle=getComputedStyle(card);
+  return {
+   display:workbenchStyle.display,
+   color:workbenchStyle.color,
+   cardBackground:cardStyle.backgroundImage+cardStyle.backgroundColor,
+   dialogWidth:dialogNode.getBoundingClientRect().width,
+   bodyScrollHeight:document.querySelector('.cs-body').scrollHeight
+  };
+ });
+ assert.equal(presentation.display,'flex');
+ assert.notEqual(presentation.cardBackground,'rgba(0, 0, 0, 0)');
+ assert.ok(presentation.dialogWidth>900,'desktop dialog should use the wide workbench layout');
+ assert.ok(presentation.bodyScrollHeight>100,'workbench content should render below the tabs');
+ await page.locator('[data-tab="network"]').click();
+ assert.equal(await page.locator('[data-panel="network"]').isHidden(),false);
+ assert.equal(await page.locator('[data-panel="overview"]').isHidden(),true);
+ assert.deepEqual(page.fixtureProblems,[]);
  await context.close();
 });

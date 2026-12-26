@@ -151,11 +151,12 @@ def metadata():
 async def broker_request(action,data=None,after=0):
     meta=metadata()
     if not meta:return None
-    async with httpx.AsyncClient(timeout=650 if action=='run' else 8,trust_env=False) as c:
+    timeout=httpx.Timeout(650 if action=='run' else 8,connect=.35)
+    async with httpx.AsyncClient(timeout=timeout,trust_env=False) as c:
         url=f"http://127.0.0.1:{int(meta['port'])}/{action}"
         headers={'Authorization':'Bearer '+meta['token']}
         try:r=await c.get(url,params={'after':after},headers=headers) if data is None else await c.post(url,json=data,headers=headers)
-        except httpx.ConnectError:return None
+        except (httpx.ConnectError,httpx.ConnectTimeout):return None
         if r.is_error:raise RuntimeError(r.json().get('detail','Elevated terminal request failed'))
         return r.json()
 async def state(after=0):

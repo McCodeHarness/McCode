@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>McCode² GPU Presenter Kit</title>
+  <link rel="stylesheet" href="gpu.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">M²</div>
+        <div>
+          <span class="eyebrow">Offline render package builder</span>
+          <h1>GPU Presenter Kit</h1>
+          <p>Local LTX-2 audio-to-video planning for McCode²</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="status-pill" id="statusPill">Waiting for inputs</span>
+        <button type="button" class="ghost" id="closeBtn">Close</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel intro-panel">
+        <div class="panel-copy">
+          <span class="eyebrow">No upload pipeline</span>
+          <h2>Build a self-contained local render zip</h2>
+          <p>
+            Choose an authorized adult, non-public, original fictional presenter portrait and your own
+            WAV performance. The browser only packages files and a reproducible plan; rendering happens later
+            on your own machine with your local LTX-2 models, Python environment, GPU, and ffmpeg.
+          </p>
+        </div>
+        <div class="spec-grid" aria-label="Output specification">
+          <div><strong>1080×1920</strong><span>portrait H.264</span></div>
+          <div><strong>24 fps</strong><span>chunked generation</span></div>
+          <div><strong>1–60 s</strong><span>owned WAV audio</span></div>
+          <div><strong>ZIP STORE</strong><span>pure browser CRC32</span></div>
+        </div>
+      </section>
+
+      <div class="columns">
+        <div class="left-stack">
+          <section class="panel step-panel">
+            <header class="step-head">
+              <span class="step-number">01</span>
+              <div>
+                <h2>Presenter portrait</h2>
+                <p>JPG or PNG. Use only a rights-cleared, adult, non-public, original fictional person.</p>
+              </div>
+            </header>
+            <div class="media-grid">
+              <div class="portrait-preview" id="portraitBox">
+                <img id="portraitImg" alt="Selected presenter portrait preview" hidden>
+                <div class="empty-state" id="portraitEmpty">
+                  <strong>No portrait selected</strong>
+                  <span>Portrait orientation works best; the final frame is center-cropped.</span>
+                </div>
+              </div>
+              <div class="media-controls">
+                <input type="file" id="portraitInput" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden>
+                <label class="file-picker" for="portraitInput">Choose portrait image</label>
+                <dl class="meta-list">
+                  <div><dt>File</dt><dd id="portraitName">—</dd></div>
+                  <div><dt>Dimensions</dt><dd id="portraitDims">—</dd></div>
+                  <div><dt>Size</dt><dd id="portraitSize">—</dd></div>
+                </dl>
+                <p class="fine-print">
+                  The image is conditioned at frame 0 with the official <code>--image PATH 0 1.0 replace</code>
+                  CLI form. It is never transmitted by this page.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel step-panel">
+            <header class="step-head">
+              <span class="step-number">02</span>
+              <div>
+                <h2>Voice performance</h2>
+                <p>Your own WAV recording, 1–60 seconds. The final mux uses this original audio stream.</p>
+              </div>
+            </header>
+            <div class="audio-row">
+              <input type="file" id="audioInput" accept="audio/wav,audio/x-wav,audio/wave,.wav" hidden>
+              <label class="file-picker" for="audioInput">Choose WAV audio</label>
+              <div class="audio-meta">
+                <strong id="audioName">No audio selected</strong>
+                <span id="audioDetails">Duration, frame count, and size will appear here.</span>
+              </div>
+            </div>
+            <audio id="audioPreview" controls hidden></audio>
+          </section>
+
+          <section class="panel step-panel">
+            <header class="step-head">
+              <span class="step-number">03</span>
+              <div>
+                <h2>Performance direction</h2>
+                <p>Direct the visible performance, camera, lighting, identity stability, and delivery.</p>
+              </div>
+            </header>
+            <label class="field-label" for="promptInput">
+              Direction prompt
+              <textarea id="promptInput" rows="7" maxlength="1600">A poised original fictional adult presenter in a quiet cinematic studio, facing camera, natural lip sync, subtle eye contact, controlled hand gestures, warm key light, realistic skin and fabric texture, stable facial identity, calm confident delivery, no scene changes.</textarea>
+            </label>
+            <div class="seed-row">
+              <label class="field-label" for="seedInput">
+                Seed
+                <input id="seedInput" type="number" min="0" max="4294967295" step="1" value="104729">
+              </label>
+              <button type="button" id="randomSeedBtn">Randomize</button>
+            </div>
+          </section>
+        </div>
+
+        <aside class="right-stack">
+          <section class="panel summary-panel">
+            <span class="eyebrow">Render plan</span>
+            <h2>Portrait output contract</h2>
+            <div class="portrait-diagram" aria-hidden="true">
+              <div class="crop-line"></div>
+              <span>1080×1920</span>
+            </div>
+            <dl class="summary-list">
+              <div><dt>Generate</dt><dd>1088×1920 @ 24 fps</dd></div>
+              <div><dt>Finish</dt><dd>center crop to 1080×1920</dd></div>
+              <div><dt>Audio</dt><dd>original WAV muxed as AAC</dd></div>
+              <div><dt>Frames</dt><dd id="frameSummary">Select audio to calculate</dd></div>
+              <div><dt>Chunks</dt><dd id="chunkSummary">97-frame windows, 25-frame carry</dd></div>
+            </dl>
+          </section>
+
+          <section class="panel requirements-panel">
+            <span class="eyebrow">Honest requirements</span>
+            <h2>Local GPU reality</h2>
+            <ul class="plain-list">
+              <li>LTX-2 checkpoints, distilled LoRA, spatial upsampler, and Gemma text encoder are not included.</li>
+              <li>A high-memory CUDA GPU is strongly recommended; exact VRAM depends on model and runtime choices.</li>
+              <li>Long portrait clips are computationally expensive even when chunked. CPU rendering is not practical.</li>
+              <li>CPU or disk offload can reduce memory pressure but may be dramatically slower.</li>
+              <li>Lip sync and identity stability are not guaranteed; inspect output before use.</li>
+            </ul>
+          </section>
+
+          <section class="panel export-panel">
+            <span class="eyebrow">Rights and export</span>
+            <h2>Confirm before packaging</h2>
+            <label class="checkline" for="rightsInput">
+              <input type="checkbox" id="rightsInput">
+              <span>
+                I confirm the portrait depicts an adult original fictional person, is non-public,
+                and I am authorized to use it; the WAV is my own recording or I hold all necessary rights.
+              </span>
+            </label>
+            <div class="issue-box" id="issueBox" aria-live="polite">
+              <strong>Package checklist</strong>
+              <ul id="issueList"></ul>
+            </div>
+            <button type="button" class="gold export-button" id="exportBtn" disabled>Export render zip</button>
+            <p class="fine-print">
+              The zip contains the selected inputs, <code>plan.json</code>, <code>render.py</code>,
+              <code>gpu-guide.txt</code>, and quick instructions. It does not contain model weights,
+              Python, ffmpeg, or any paid service access.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </main>
+  </div>
+  <script src="gpu.js" defer></script>
+</body>
+</html>

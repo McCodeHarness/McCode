@@ -66,6 +66,7 @@ def _install_import_stubs():
         "mccode.agent",
         run_agent=async_none,
         profile_config=lambda cfg, profile=None: ({}, {}),
+        context_window=lambda cfg, profile, provider: 128000,
         completion=async_none,
         text_context=lambda *args, **kwargs: "",
         active_roster_manager=lambda cfg: None,
@@ -74,6 +75,7 @@ def _install_import_stubs():
     harness2.__path__ = []
     _module("mccode.harness2.engine", jev_profile_id=lambda cfg: None)
 
+    _module("mccode.private_solver", add_profile=lambda cfg: cfg, selected=lambda cfg, profile: False, module=lambda: None)
     _module("mccode.chat_queue", listing=lambda chat_id: [])
     _module("mccode.workspace_guard")
     _module("mccode.cybersecurity", tools_status=lambda: {}, scan_origin=async_none)

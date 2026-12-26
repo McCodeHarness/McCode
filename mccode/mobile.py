@@ -114,11 +114,14 @@ def create_app(upstream_url='http://127.0.0.1:5123'):
         from .server import RUNS
         if id not in RUNS:raise HTTPException(404,'Run ended or server restarted')
         run=RUNS[id]
+        available=[]
         for _ in range(20):
-            if len(run['events'])>after+1 or run['task'].done():break
+            available=run['events'].items_from(max(0,after+1))
+            if available or run['task'].done():break
             await asyncio.sleep(.25)
-        start=max(0,after+1);batch=run['events'][start:start+250]
-        return {'events':[{'id':start+i,'data':e} for i,e in enumerate(batch)],'done':run['task'].done() and start+len(batch)>=len(run['events'])}
+        batch=available[:250]
+        return {'events':[{'id':sequence,'data':event} for sequence,event in batch],
+                'done':run['task'].done() and len(available)<=len(batch)}
 
     @app.api_route('/{path:path}',methods=['GET','POST','PUT','PATCH','DELETE','HEAD'])
     async def proxy(path:str,request:Request):
@@ -142,6 +145,15 @@ def create_app(upstream_url='http://127.0.0.1:5123'):
         except Exception:
             await client.aclose();raise HTTPException(502,'McCode desktop service is unavailable')
         async def close():await upstream.aclose();await client.aclose()
+        if path in ('innovations','static/lab/cinema.html','static/lab/presenter.html','static/lab/gpu.html') and 'text/html' in upstream.headers.get('content-type',''):
+            prefix=urlsplit(settings().get('public_url','')).path.rstrip('/')
+            if prefix:
+                try:
+                    page=(await upstream.aread()).decode('utf-8')
+                    page=page.replace('src="/static/','src="'+prefix+'/static/').replace('href="/static/','href="'+prefix+'/static/')
+                    bridge='<script>window.MCCODE_PHONE_PREFIX='+json.dumps(prefix).replace('<',r'\u003c')+';</script><script src="'+prefix+'/static/phone-transport.js"></script>'
+                    return HTMLResponse(page.replace('</head>',bridge+'</head>',1),status_code=upstream.status_code)
+                finally:await close()
         return StreamingResponse(upstream.aiter_raw(),status_code=upstream.status_code,headers={k:v for k,v in upstream.headers.items() if k.lower() in ('content-type','content-disposition')},background=BackgroundTask(close))
     return app
 
@@ -153,10 +165,16 @@ async def start():
     global _server,_task
     if _task and not _task.done():return
     _server=GatewayServer(uvicorn.Config(create_app(),host='0.0.0.0',port=PORT,log_level='warning',lifespan='off',loop='asyncio'))
-    _task=asyncio.create_task(_server.serve())
+    async def serve():
+        try:await _server.serve()
+        except SystemExit as exc:raise RuntimeError('Phone companion listener did not start') from exc
+    _task=asyncio.create_task(serve())
     for _ in range(50):
         if _server.started:return
-        if _task.done():await _task;raise RuntimeError('Phone companion listener did not start')
+        if _task.done():
+            try:await _task
+            except SystemExit as exc:raise RuntimeError('Phone companion listener did not start') from exc
+            raise RuntimeError('Phone companion listener did not start')
         await asyncio.sleep(.1)
     raise RuntimeError('Phone companion listener timed out')
 
@@ -179,7 +197,9 @@ async def remote():
     binary=shutil.which('cloudflared')
     fallback=Path(r'C:\Program Files (x86)\cloudflared\cloudflared.exe')
     if not binary and fallback.is_file():binary=str(fallback)
-    if not binary:raise ValueError('cloudflared is not installed on this PC')
+    if not binary:
+        from .windows_tools import ensure
+        binary=await asyncio.to_thread(ensure,'cloudflared')
     # Separate config: never reuse another project's tunnel/account configuration.
     isolated=store.DATA/'phone-tunnel.yml';isolated.write_text('{}\n','utf-8')
     _remote_url=None;_remote_state='starting'

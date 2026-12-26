@@ -19,6 +19,10 @@ from test_bot_roster_api import (  # noqa: E402
 )
 
 
+def reset_profile_health(server):
+    server._profile_health.update(checked_at=0.0, results={}, sweep_total=0, sweep_done=0, task=None, sweep_error='')
+
+
 class ProfileHealthTests(unittest.TestCase):
     __test__ = False
 
@@ -62,7 +66,7 @@ class ProfileHealthTests(unittest.TestCase):
 
             cls.calls = calls
             cls.server._probe_profile = fake_probe
-            cls.server._profile_health.update(results={}, checked_at=0.0)
+            reset_profile_health(cls.server)
 
             from fastapi.testclient import TestClient
             cls.client = TestClient(cls.server.app)
@@ -107,13 +111,21 @@ class ProfileHealthTests(unittest.TestCase):
 
     def setUp(self):
         self.calls.clear()
-        self.server._profile_health.update(results={}, checked_at=0.0)
+        reset_profile_health(self.server)
+
+    def complete_health(self, response=None):
+        body = response.json() if response is not None else self.client.get("/api/profiles/health").json()
+        deadline = time.time() + 10
+        while body.get("pending"):
+            self.assertLess(time.time(), deadline, body)
+            time.sleep(0.02)
+            body = self.client.get("/api/profiles/health").json()
+        return body
 
     def test_reports_ok_and_failures_per_profile(self):
         response = self.client.get("/api/profiles/health")
         self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertFalse(body["cached"])
+        body = self.complete_health(response)
         profiles = body["profiles"]
         self.assertEqual(sorted(profiles), ["profile-1", "profile-2", "profile-3"])
         self.assertTrue(profiles["profile-1"]["ok"])
@@ -123,24 +135,25 @@ class ProfileHealthTests(unittest.TestCase):
         self.assertEqual(sorted(self.calls), ["profile-1", "profile-2", "profile-3"])
 
     def test_results_cached_for_one_hour(self):
-        first = self.client.get("/api/profiles/health").json()
+        first = self.complete_health(self.client.get("/api/profiles/health"))
         self.calls.clear()
         second = self.client.get("/api/profiles/health").json()
         self.assertTrue(second["cached"])
         self.assertEqual(second["checked_at"], first["checked_at"])
+        self.assertEqual(second["pending"], 0)
         self.assertEqual(self.calls, [])
         self.assertEqual(second["profiles"], first["profiles"])
 
     def test_force_bypasses_cache_and_expired_cache_reprobes(self):
-        self.client.get("/api/profiles/health")
-        forced = self.client.get("/api/profiles/health?force=true").json()
-        self.assertFalse(forced["cached"])
+        self.complete_health(self.client.get("/api/profiles/health"))
+        forced = self.complete_health(self.client.get("/api/profiles/health?force=true"))
         self.assertEqual(sorted(self.calls), ["profile-1", "profile-1", "profile-2", "profile-2", "profile-3", "profile-3"])
+        self.assertEqual(sorted(forced["profiles"]), ["profile-1", "profile-2", "profile-3"])
 
         self.calls.clear()
         self.server._profile_health["checked_at"] = time.time() - self.server.PROFILE_HEALTH_TTL - 1
-        reprobe = self.client.get("/api/profiles/health").json()
-        self.assertFalse(reprobe["cached"])
+        reprobe = self.complete_health(self.client.get("/api/profiles/health"))
+        self.assertEqual(sorted(reprobe["profiles"]), ["profile-1", "profile-2", "profile-3"])
         self.assertEqual(sorted(self.calls), ["profile-1", "profile-2", "profile-3"])
 
 
@@ -155,6 +168,60 @@ def test_profile_health_integration_in_isolated_subprocess():
     output = (result.stdout or "") + (result.stderr or "")
     assert result.returncode == 0, output
     assert "Ran 3 tests" in output, output
+
+
+def test_profile_health_sweep_starts_in_background_and_reports_pending(monkeypatch):
+    from mccode import server
+    reset_profile_health(server)
+    monkeypatch.setattr(server, 'config', lambda: {'profiles': [{'id': 'slow-profile'}]})
+
+    async def slow_probe(cfg, profile_id):
+        await asyncio.Event().wait()
+        return {'ok': True}
+
+    monkeypatch.setattr(server, '_probe_profile', slow_probe)
+
+    async def work():
+        try:
+            first = await asyncio.wait_for(server.profiles_health(), 1)
+            assert first['pending'] == 1
+            assert first['profiles'] == {}
+            task = server._profile_health['task']
+            assert task is not None and not task.done()
+            second = await server.profiles_health()
+            assert second['pending'] == 1 and second['cached'] is True
+        finally:
+            task = server._profile_health.get('task')
+            if task and not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(work())
+    reset_profile_health(server)
+
+
+def test_profile_health_completed_sweep_is_cached(monkeypatch):
+    from mccode import server
+    reset_profile_health(server)
+    monkeypatch.setattr(server, 'config', lambda: {'profiles': [{'id': 'fast-profile'}]})
+
+    async def fast_probe(cfg, profile_id):
+        return {'ok': True, 'profile': profile_id}
+
+    monkeypatch.setattr(server, '_probe_profile', fast_probe)
+
+    async def work():
+        first = await server.profiles_health()
+        assert first['pending'] == 1
+        task = server._profile_health['task']
+        await task
+        cached = await server.profiles_health()
+        assert cached['pending'] == 0
+        assert cached['cached'] is True
+        assert cached['profiles']['fast-profile']['ok'] is True
+
+    asyncio.run(work())
+    reset_profile_health(server)
 
 
 if __name__ == "__main__":

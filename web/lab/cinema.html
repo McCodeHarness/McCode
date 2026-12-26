@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>McCode² Director</title>
+  <link rel="stylesheet" href="cinema.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="McCode squared Director">
+        <span class="brand-mark">M²</span>
+        <div>
+          <h1>McCode² Director</h1>
+          <p>Integrated cinematic coding harness</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <div class="status-pill" id="serviceStatus" role="status">Checking studio service…</div>
+        <button type="button" class="ghost" id="closeBtn">Close</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-column" aria-labelledby="previewTitle">
+        <div class="preview-frame">
+          <div class="preview-head">
+            <div>
+              <span class="eyebrow">Preview monitor</span>
+              <h2 id="previewTitle">Program output</h2>
+            </div>
+            <div class="transport" aria-label="Preview transport controls">
+              <button type="button" id="playBtn" aria-label="Play or pause preview">▶</button>
+              <button type="button" id="stopBtn" aria-label="Stop preview">■</button>
+              <span id="timecode" class="timecode">00:00 / 00:00</span>
+            </div>
+          </div>
+          <div class="monitor-wrap" id="monitorWrap">
+            <video id="previewVideo" controls playsinline preload="metadata"></video>
+            <div id="emptyPreview" class="empty-preview">
+              <strong>No picture selected</strong>
+              <span>Render or select a completed shot to monitor it here.</span>
+            </div>
+          </div>
+          <div class="monitor-meta">
+            <span id="monitorLabel">1080p delivery master</span>
+            <span id="monitorDetails">Native generation is transparently labeled in each shot.</span>
+          </div>
+        </div>
+
+        <div class="timeline-panel" aria-labelledby="timelineTitle">
+          <div class="panel-title-row">
+            <div>
+              <span class="eyebrow">Editorial</span>
+              <h2 id="timelineTitle">Timeline</h2>
+            </div>
+            <div class="button-row">
+              <button type="button" id="undoBtn">Undo</button>
+              <button type="button" id="redoBtn">Redo</button>
+              <button type="button" id="templateBtn">Commercial template</button>
+            </div>
+          </div>
+          <div class="timeline-tools" aria-label="Shot editing operations">
+            <button type="button" id="addShotBtn">Insert shot</button>
+            <button type="button" id="duplicateBtn">Duplicate</button>
+            <button type="button" id="splitBtn">Split</button>
+            <button type="button" id="moveLeftBtn">Move left</button>
+            <button type="button" id="moveRightBtn">Move right</button>
+            <button type="button" class="danger" id="deleteBtn">Delete</button>
+          </div>
+          <div class="ruler" id="timelineRuler" aria-hidden="true"></div>
+          <div class="timeline-track-wrap">
+            <div class="playhead" id="playhead" aria-hidden="true"></div>
+            <div class="timeline-track" id="timelineTrack" role="listbox" aria-label="Shot timeline"></div>
+          </div>
+          <div class="timeline-footer">
+            <span id="durationSummary">0 shots · 0s total · limit 20 shots / 60s</span>
+            <span id="selectionSummary">No shot selected</span>
+          </div>
+        </div>
+
+        <section class="jobs-panel" aria-labelledby="jobsTitle">
+          <div class="panel-title-row">
+            <div>
+              <span class="eyebrow">Render queue</span>
+              <h2 id="jobsTitle">Jobs</h2>
+            </div>
+            <button type="button" id="refreshBtn">Refresh</button>
+          </div>
+          <div id="jobsList" class="jobs-list"></div>
+        </section>
+      </section>
+
+      <aside class="control-column" aria-label="Direction controls">
+        <section class="card setup-card" aria-labelledby="setupTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Runtime</span>
+            <h2 id="setupTitle">First setup</h2>
+          </div>
+          <p id="runtimeCopy">The studio needs a one-time local runtime download of approximately 6.77GB. Generation runs on CPU and can take a long time; there are no service fees. Nothing starts until you explicitly choose setup or render.</p>
+          <div class="setup-meter">
+            <span>Downloaded</span>
+            <strong id="downloadBytes">0 bytes</strong>
+          </div>
+          <button type="button" class="gold" id="setupBtn">Install runtime now</button>
+          <p class="microcopy" id="ffmpegState">FFmpeg status unknown</p>
+        </section>
+
+        <section class="card" aria-labelledby="planTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Continuity</span>
+            <h2 id="planTitle">Film plan</h2>
+          </div>
+          <label>Title<input id="titleInput" maxlength="120" autocomplete="off" value="Gold Hour"></label>
+          <label>Shared continuity bible<textarea id="bibleInput" rows="4">A refined cinematic product world: charcoal glass, plum shadow, warm gold practicals, precise engineering, confident human hands, elegant minimal environments, consistent color science.</textarea></label>
+          <div class="grid-two">
+            <label>Aspect<select id="aspectInput"><option value="16:9">16:9 wide</option><option value="9:16">9:16 vertical</option><option value="1:1">1:1 square</option></select></label>
+            <label>Quality<select id="qualityInput"><option value="draft">Draft · 384×224 · 16 steps</option><option value="standard" selected>Standard · 576×320 · 26 steps</option><option value="fine">Fine · 832×480 · 36 steps</option></select></label>
+            <label>Grade<select id="gradeInput"><option value="natural">Natural</option><option value="amber" selected>Amber</option><option value="cool">Cool</option><option value="noir">Noir</option><option value="vivid">Vivid</option></select></label>
+            <label>FPS<select id="fpsInput"><option value="24" selected>24</option><option value="30">30</option></select></label>
+          </div>
+          <p class="microcopy">Delivery is 1080p. Native Wan 2.1 1.3B CPU generation remains lower resolution; vertical aspects swap dimensions.</p>
+        </section>
+
+        <section class="card inspector" aria-labelledby="inspectorTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Selected shot</span>
+            <h2 id="inspectorTitle">Inspector</h2>
+          </div>
+          <div id="noSelection" class="notice">Select a timeline clip to direct it.</div>
+          <div id="shotEditor" hidden>
+            <label>Shot ID<input id="shotId" maxlength="20" pattern="[A-Za-z0-9]+" autocomplete="off"></label>
+            <label>Prompt<textarea id="shotPrompt" rows="5"></textarea></label>
+            <label>Caption<input id="shotCaption" maxlength="160" autocomplete="off"></label>
+            <div class="grid-two">
+              <label>Seconds<input id="shotSeconds" type="number" min="1" max="6" step="1"></label>
+              <label>Camera<select id="shotCamera"><option value="locked">Locked</option><option value="push">Push</option><option value="pull">Pull</option><option value="orbit">Orbit</option><option value="handheld">Handheld</option><option value="crane">Crane</option><option value="tracking">Tracking</option><option value="macro">Macro</option></select></label>
+              <label>Lens<select id="shotLens"><option value="24mm">24mm</option><option value="35mm">35mm</option><option value="50mm">50mm</option><option value="85mm">85mm</option></select></label>
+              <label>Seed<input id="shotSeed" type="number" min="1" max="2147483647" step="1"></label>
+            </div>
+            <label class="checkline"><input id="seedLock" type="checkbox"> Lock this seed when generating variations</label>
+            <div class="source-box">
+              <span>Reused source</span>
+              <code id="sourceValue">none</code>
+              <button type="button" id="clearSourceBtn">Clear source</button>
+            </div>
+            <p class="microcopy">Changing prompt, seconds, camera, lens, or seed visibly clears reuse because those choices require a fresh render.</p>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="audioTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Sound</span>
+            <h2 id="audioTitle">Music or narration</h2>
+          </div>
+          <p class="microcopy">Optional local file, up to 100MB. No microphone recording is used.</p>
+          <input id="audioFile" type="file" accept="audio/*">
+          <div class="button-row">
+            <button type="button" id="uploadAudioBtn">Upload audio</button>
+            <button type="button" id="removeAudioBtn">Remove from plan</button>
+          </div>
+          <div id="audioState" class="notice">No audio attached</div>
+        </section>
+
+        <section class="card" aria-labelledby="scriptTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Script</span>
+            <h2 id="scriptTitle">Import / round-trip</h2>
+          </div>
+          <textarea id="scriptBox" rows="7" placeholder="One shot per line: seconds | camera | lens | caption | prompt"></textarea>
+          <div class="button-grid">
+            <button type="button" id="importLinesBtn">Import lines</button>
+            <button type="button" id="exportJsonBtn">Export JSON</button>
+            <button type="button" id="importJsonBtn">Import JSON</button>
+            <button type="button" id="saveLocalBtn">Save locally</button>
+            <button type="button" id="loadLocalBtn">Load saved</button>
+            <button type="button" id="randomizeSeedsBtn">Vary unlocked seeds</button>
+          </div>
+        </section>
+
+        <section class="card render-card" aria-labelledby="renderTitle">
+          <div class="card-heading">
+            <span class="eyebrow">Mastering</span>
+            <h2 id="renderTitle">Render film</h2>
+          </div>
+          <div id="validationBox" class="validation" role="alert"></div>
+          <button type="button" class="gold render-button" id="renderBtn">Queue render</button>
+          <p class="microcopy">Completed clips can be reused through source references; weak shots may then be revised without re-rendering the good ones.</p>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script src="cinema.js" defer></script>
+</body>
+</html>

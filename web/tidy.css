@@ -1,0 +1,595 @@
+/* Tidy progressive UI layer for the McCode² chat column. Colors continue to
+   derive from the application theme so existing dark and light themes survive. */
+body.tidy-ui {
+  --tidy-plum: #8f5b98;
+  --tidy-plum-bright: #efb2e8;
+  --tidy-plum-deep: #573c54;
+  --tidy-gold: #e8c86a;
+  --tidy-gold-deep: #9a7549;
+  --tidy-header-bg: var(--panel, #171a1b);
+  --tidy-header-bg: color-mix(in srgb, var(--panel, #171a1b) 90%, var(--bg, #111314));
+  --tidy-raised: #211822;
+  --tidy-raised: color-mix(in srgb, var(--panel, #171a1b) 92%, var(--tidy-plum-bright) 8%);
+  --tidy-border: var(--line, #2a2e2f);
+  --tidy-border-strong: #65445f;
+  --tidy-shadow: 0 12px 32px #0004;
+}
+
+body.tidy-ui.light-theme,
+body.tidy-ui.light-mode,
+body.tidy-ui[data-theme='light'],
+html[data-theme='light'] body.tidy-ui,
+html.light-theme body.tidy-ui,
+html.light-mode body.tidy-ui {
+  --tidy-plum: #74506f;
+  --tidy-plum-bright: #8f5b98;
+  --tidy-gold: #8a641e;
+  --tidy-gold-deep: #745014;
+  --tidy-shadow: 0 10px 26px #573c5422;
+}
+
+/* Main header: compact, wrapping, and never wider than its column. */
+body.tidy-ui main {
+  min-width: 0;
+}
+
+body.tidy-ui main > header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 48px;
+  padding: 7px 14px;
+  border-bottom: 1px solid var(--tidy-border);
+  background: var(--tidy-header-bg);
+  flex-wrap: wrap;
+}
+
+html.desktop-mode body.tidy-ui main > header {
+  display: none !important;
+}
+
+body.tidy-ui main > header > * {
+  min-width: 0;
+}
+
+body.tidy-ui main > header button {
+  border-radius: 8px;
+}
+
+body.tidy-ui main > header h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.tidy-ui #threadBadge {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.tidy-ui main > header .header-right,
+body.tidy-ui main > header .head-right-row {
+  min-width: 0;
+}
+
+body.tidy-ui main > header .head-right-row {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+body.tidy-ui main > header .model-switcher {
+  flex: 0 1 auto;
+  padding: 2px;
+  border: 1px solid var(--tidy-border-strong);
+  border-radius: 10px;
+  background: var(--tidy-raised);
+  box-shadow: inset 0 1px #ffffff08;
+}
+
+body.tidy-ui main > header .model-switcher > button {
+  border-color: transparent;
+  background: transparent;
+}
+
+body.tidy-ui main > header .model-switcher > button:hover,
+body.tidy-ui main > header .model-switcher > button:focus-visible {
+  border-color: transparent;
+  background: #ffffff0c;
+}
+
+body.tidy-ui #modelQuick {
+  min-width: 150px;
+  max-width: 230px;
+}
+
+body.tidy-ui #profileSwitch,
+body.tidy-ui #modelDot,
+body.tidy-ui #modelQuick {
+  min-height: 30px;
+}
+
+body.tidy-ui main > header .head-check {
+  min-height: 28px;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+body.tidy-ui main > header .badge {
+  flex: none;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--tidy-gold) 58%, transparent);
+  border-radius: 999px;
+  color: var(--tidy-gold);
+  font-size: 9px;
+  letter-spacing: .45px;
+  white-space: nowrap;
+}
+
+body.tidy-ui #chatFindBtn,
+body.tidy-ui #commandBtnTop,
+body.tidy-ui #focusModeBtn,
+body.tidy-ui #botsBtn {
+  flex: none;
+}
+
+/* Conversation: a quiet reading measure with clear user/assistant separation. */
+body.tidy-ui #conversation {
+  min-width: 0;
+  padding: clamp(16px, 2.6vw, 30px) clamp(14px, 3vw, 34px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+body.tidy-ui #conversation ::selection {
+  background: var(--tidy-plum);
+  color: #fff;
+}
+
+body.tidy-ui #conversation .message {
+  max-width: min(920px, 100%);
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+
+body.tidy-ui #conversation .message:not(.user) {
+  padding: 10px 13px;
+  border: 1px solid var(--tidy-border);
+  border-radius: 12px;
+  background: var(--panel, #171a1b);
+  background: color-mix(in srgb, var(--panel, #171a1b) 91%, transparent);
+}
+
+body.tidy-ui #conversation .message.user {
+  padding: 10px 13px;
+  border-color: var(--tidy-plum-deep);
+  border-radius: 12px;
+  background: #281b26;
+  background: color-mix(in srgb, var(--green, #efb2e8) 15%, var(--panel, #171a1b));
+}
+
+body.tidy-ui #conversation .message-label {
+  margin-bottom: 6px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+body.tidy-ui #conversation .message.user .message-label {
+  color: var(--tidy-gold);
+}
+
+body.tidy-ui #conversation .message:not(.user) .message-label {
+  color: var(--tidy-plum-bright);
+}
+
+body.tidy-ui #conversation .message pre,
+body.tidy-ui #conversation .code-block pre {
+  border-color: var(--tidy-border);
+  border-radius: 9px;
+  max-width: 100%;
+}
+
+body.tidy-ui #conversation .progress-card,
+body.tidy-ui #conversation .agent-work-panel,
+body.tidy-ui #conversation .error-history {
+  max-width: 920px;
+}
+
+body.tidy-ui #conversation .h2-trials {
+  max-width: 920px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* Composer: one clear sending surface, with supporting rows aligned to it. */
+body.tidy-ui main > footer {
+  position: relative;
+  padding: 10px clamp(10px, 2.5vw, 26px) 13px;
+  border-top: 1px solid var(--tidy-border);
+  background: var(--bg, #111314);
+  background: color-mix(in srgb, var(--bg, #111314) 88%, var(--panel, #171a1b));
+}
+
+body.tidy-ui #status,
+body.tidy-ui #contextBar,
+body.tidy-ui #goalBar,
+body.tidy-ui #chatQueue,
+body.tidy-ui .composer,
+body.tidy-ui .footer-note,
+body.tidy-ui .context-budget-gate {
+  width: min(960px, 100%);
+  box-sizing: border-box;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+body.tidy-ui #status {
+  min-height: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.tidy-ui #contextBar {
+  padding-bottom: 6px;
+}
+
+body.tidy-ui .composer {
+  overflow: visible;
+  border-color: var(--tidy-border-strong);
+  border-radius: 15px;
+  background: var(--tidy-raised);
+  box-shadow: var(--tidy-shadow), inset 0 1px #ffffff0a;
+}
+
+body.tidy-ui .composer:focus-within {
+  border-color: var(--tidy-gold);
+  box-shadow: var(--tidy-shadow), 0 0 0 1px color-mix(in srgb, var(--tidy-gold) 42%, transparent);
+}
+
+body.tidy-ui .composer textarea,
+body.tidy-ui #prompt {
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+body.tidy-ui #prompt {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+body.tidy-ui #prompt::placeholder {
+  color: var(--muted, #a3799e);
+  opacity: .78;
+}
+
+body.tidy-ui .composer-bar {
+  gap: 8px;
+  padding: 2px 10px 10px;
+  align-items: center;
+}
+
+body.tidy-ui .composer-left,
+body.tidy-ui .composer-right {
+  gap: 6px;
+}
+
+body.tidy-ui .composer-bar button,
+body.tidy-ui .composer-bar .goal-check,
+body.tidy-ui .composer-bar .switch-check {
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+body.tidy-ui .composer-bar .goal-check,
+body.tidy-ui .composer-bar .switch-check {
+  border-color: color-mix(in srgb, var(--tidy-plum) 55%, var(--tidy-border));
+}
+
+body.tidy-ui .composer-bar .goal-check:has(input:checked),
+body.tidy-ui .composer-bar .switch-check:has(input:checked) {
+  border-color: var(--tidy-gold-deep);
+  background: color-mix(in srgb, var(--tidy-gold) 13%, var(--panel, #171a1b));
+}
+
+body.tidy-ui .composer-bar #send {
+  min-height: 34px;
+  padding: 6px 15px;
+  border-color: var(--green, #efb2e8);
+  border-radius: 9px;
+  background: var(--green, #efb2e8);
+  color: #251723;
+  font-weight: 700;
+}
+
+body.tidy-ui .composer-bar #send:hover:not(:disabled),
+body.tidy-ui .composer-bar #send:focus-visible {
+  background: #f9cbf4;
+  background: color-mix(in srgb, var(--green, #efb2e8) 82%, var(--tidy-gold));
+  border-color: var(--tidy-gold);
+}
+
+body.tidy-ui .composer-bar #stop {
+  border-color: color-mix(in srgb, var(--tidy-gold) 55%, var(--tidy-border));
+  color: var(--tidy-gold);
+}
+
+body.tidy-ui .hint {
+  white-space: normal;
+}
+
+body.tidy-ui .tidy-has-composer-more {
+  justify-content: flex-start;
+}
+
+body.tidy-ui .tidy-has-composer-more .composer-right {
+  margin-left: 4px;
+}
+
+body.tidy-ui .tidy-has-composer-more .tidy-composer-more {
+  margin-left: auto;
+}
+
+/* Small disclosure menus. The original controls themselves live inside the
+   panel; they are not copied or replaced. */
+body.tidy-ui .tidy-more {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+body.tidy-ui .tidy-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--tidy-border-strong);
+  border-radius: 8px;
+  background: var(--tidy-raised);
+  color: var(--text, #ebe2ea);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  list-style: none;
+  user-select: none;
+}
+
+body.tidy-ui .tidy-more-trigger::-webkit-details-marker {
+  display: none;
+}
+
+body.tidy-ui .tidy-more-trigger:hover,
+body.tidy-ui .tidy-more[open] > .tidy-more-trigger {
+  border-color: var(--tidy-gold-deep);
+  background: color-mix(in srgb, var(--tidy-plum) 28%, var(--panel, #171a1b));
+}
+
+body.tidy-ui .tidy-more-trigger:focus-visible {
+  outline: 2px solid var(--tidy-gold);
+  outline-offset: 2px;
+}
+
+body.tidy-ui .tidy-more-chevron {
+  color: var(--tidy-gold);
+  font-size: 13px;
+  line-height: 1;
+}
+
+body.tidy-ui .tidy-more[open] .tidy-more-chevron {
+  transform: rotate(180deg);
+}
+
+body.tidy-ui .tidy-more-panel {
+  position: absolute;
+  z-index: 160;
+  top: calc(100% + 7px);
+  right: 0;
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  min-width: 190px;
+  max-width: calc(100vw - 24px);
+  max-height: min(340px, 70vh);
+  overflow: auto;
+  padding: 7px;
+  border: 1px solid var(--tidy-border-strong);
+  border-radius: 11px;
+  background: var(--panel, #171a1b);
+  background: color-mix(in srgb, var(--panel, #171a1b) 92%, var(--bg, #111314));
+  box-shadow: 0 16px 46px #0009;
+}
+
+body.tidy-ui .tidy-more:not([open]) .tidy-more-panel {
+  display: none;
+}
+
+body.tidy-ui .tidy-composer-more .tidy-more-panel {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+
+body.tidy-ui .tidy-more-panel > button,
+body.tidy-ui .tidy-more-panel > label,
+body.tidy-ui .tidy-more-combo > button {
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  padding: 7px 9px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+body.tidy-ui .tidy-more-panel > label {
+  display: flex;
+  align-items: center;
+}
+
+body.tidy-ui .tidy-more-panel > label input {
+  width: auto;
+  flex: none;
+}
+
+body.tidy-ui .tidy-more-panel button[data-tidy-caption]::after {
+  content: attr(data-tidy-caption);
+  margin-left: 7px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+body.tidy-ui .tidy-more-combo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+body.tidy-ui .tidy-more-combo button {
+  flex: 1 1 auto;
+}
+
+body.tidy-ui .tidy-more-combo #micLevel {
+  flex: none;
+  margin-left: 0;
+}
+
+/* Medium widths wrap instead of clipping the model controls. */
+@media (max-width: 1100px) {
+  body.tidy-ui #modelQuick {
+    min-width: 138px;
+    max-width: 190px;
+  }
+
+  body.tidy-ui #profileSwitch {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
+
+/* Phone layout: controls wrap into rows; auxiliary actions stay in More. */
+@media (max-width: 700px) {
+  body.tidy-ui main > header {
+    gap: 6px;
+    min-height: 0;
+    padding: 8px 10px;
+  }
+
+  body.tidy-ui main > header .header-right {
+    flex: 1 0 100%;
+    width: 100%;
+  }
+
+  body.tidy-ui main > header .head-right-row {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  body.tidy-ui main > header .model-switcher {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  body.tidy-ui #modelQuick {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  body.tidy-ui main > header .model-switch-copy strong {
+    max-width: 34vw;
+  }
+
+  body.tidy-ui main > header .head-check {
+    font-size: 10px;
+  }
+
+  body.tidy-ui #conversation {
+    padding: 16px 12px;
+  }
+
+  body.tidy-ui #conversation .message:not(.user),
+  body.tidy-ui #conversation .message.user {
+    padding: 10px;
+  }
+
+  body.tidy-ui main > footer {
+    padding: 8px 8px 10px;
+  }
+
+  body.tidy-ui .composer {
+    border-radius: 13px;
+  }
+
+  body.tidy-ui .composer textarea,
+  body.tidy-ui #prompt {
+    padding: 11px 12px;
+  }
+
+  body.tidy-ui #prompt {
+    font-size: 16px;
+  }
+
+  body.tidy-ui .composer-bar {
+    align-items: flex-end;
+    gap: 7px;
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  body.tidy-ui .composer-left {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+  }
+
+  body.tidy-ui .composer-right {
+    flex-wrap: nowrap;
+    margin-left: auto;
+  }
+
+  body.tidy-ui .tidy-has-composer-more .composer-right {
+    margin-left: auto;
+  }
+
+  body.tidy-ui .tidy-has-composer-more .tidy-composer-more {
+    margin-left: 0;
+  }
+
+  body.tidy-ui .composer-bar button,
+  body.tidy-ui .composer-bar .goal-check,
+  body.tidy-ui .composer-bar .switch-check,
+  body.tidy-ui .tidy-more-trigger {
+    min-height: 34px;
+  }
+
+  body.tidy-ui .hint {
+    display: none;
+  }
+
+  body.tidy-ui .tidy-more-panel {
+    min-width: 178px;
+  }
+}
+
+/* Very narrow phones keep the model name usable without forcing overflow. */
+@media (max-width: 430px) {
+  body.tidy-ui #profileSwitch {
+    max-width: 68px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.tidy-ui main > header .model-switch-copy small {
+    display: none;
+  }
+
+  body.tidy-ui main > header .head-right-row {
+    row-gap: 5px;
+  }
+}

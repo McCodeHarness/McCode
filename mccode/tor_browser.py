@@ -2,12 +2,14 @@
 import ipaddress
 import json
 import os
+import re
 import socket
 import ssl
 import struct
 import subprocess
 import threading
 import time
+import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -15,7 +17,11 @@ from urllib.parse import urlsplit
 DEFAULT_SOCKS_PORT = 9150
 TOR_CHECK_HOST = 'check.torproject.org'
 TOR_CHECK_PATH = '/api/ip'
+BOOTSTRAP_METADATA_URL = 'https://aus1.torproject.org/torbrowser/update_3/release/download-windows-x86_64.json'
+TOR_SIGNING_FINGERPRINT = 'EF6E286DDA85EA2A4BA7DE684E2C6E8793298290'
+MAX_INSTALLER_BYTES = 300 * 1024 * 1024
 _LAUNCH_LOCK = threading.Lock()
+_LAUNCHED = {}
 
 
 def _candidate_roots(cfg):
@@ -188,11 +194,168 @@ def check_tor_route(port=DEFAULT_SOCKS_PORT, timeout=8):
             pass
 
 
+def _release_url(value):
+    try:
+        parts = urlsplit(str(value))
+    except ValueError:
+        return False
+    return (parts.scheme == 'https' and parts.netloc.casefold() in {'dist.torproject.org', 'archive.torproject.org'}
+            and parts.path.startswith('/torbrowser/'))
+
+
+def _fetch_bytes(url, limit=65536):
+    request = urllib.request.Request(url, headers={'User-Agent': 'McCode-Tor-Bootstrap'})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if response.status != 200:
+            raise RuntimeError(f'Tor Browser release metadata returned HTTP {response.status}.')
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise RuntimeError('Tor Browser release metadata was unexpectedly large.')
+    return data
+
+
+def _download_release_file(url, destination):
+    request = urllib.request.Request(url, headers={'User-Agent': 'McCode-Tor-Bootstrap'})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            if response.status != 200:
+                raise RuntimeError(f'Tor Browser download returned HTTP {response.status}.')
+            total = 0
+            with destination.open('wb') as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_INSTALLER_BYTES:
+                        raise RuntimeError('The Tor Browser installer exceeds the supported download size.')
+                    output.write(chunk)
+        if total < 20 * 1024 * 1024:
+            raise RuntimeError('The Tor Browser installer download was truncated.')
+        return total
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
+
+
+def release_download():
+    data = json.loads(_fetch_bytes(BOOTSTRAP_METADATA_URL).decode('utf-8'))
+    version = str(data.get('version') or '')
+    binary = str(data.get('binary') or '')
+    signature = str(data.get('sig') or '')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        raise RuntimeError('Tor Project returned an unrecognized Tor Browser version.')
+    if not _release_url(binary) or not _release_url(signature):
+        raise RuntimeError('Tor Project returned an unexpected Tor Browser download location.')
+    if version not in binary or version not in signature:
+        raise RuntimeError('Tor Browser release metadata does not match its download files.')
+    return {'version': version, 'binary': binary, 'sig': signature}
+
+
+def _verify_authenticode(installer):
+    if os.name != 'nt':
+        return
+    path = _powershell_quote(Path(installer).resolve())
+    command = (
+        f'$path={path}; $s=Get-AuthenticodeSignature -LiteralPath $path; '
+        '$subject=\'\'; if($s.SignerCertificate){$subject=$s.SignerCertificate.Subject}; '
+        'if($s.Status -eq \'Valid\' -and $subject.StartsWith(\'CN="THE TOR PROJECT, INC."\',[StringComparison]::OrdinalIgnoreCase)){\'valid\'}'
+        'else{\'invalid:\' + $s.Status + \':\' + $subject}'
+    )
+    result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', command],
+                            capture_output=True, text=True, timeout=30,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=False)
+    if result.returncode or result.stdout.strip() != 'valid':
+        detail = result.stdout.strip() or result.stderr.strip() or f'exit {result.returncode}'
+        raise RuntimeError(f'The Tor Browser installer failed Windows signature verification ({detail}).')
+
+
+def _local_gpg():
+    home = Path.home()
+    local = Path(os.environ.get('LOCALAPPDATA', home / 'AppData' / 'Local'))
+    candidates = [local / 'McCode' / 'GnuPG' / 'bin' / 'gpg.exe']
+    for variable in ('ProgramW6432', 'ProgramFiles', 'ProgramFiles(x86)'):
+        prefix = os.environ.get(variable)
+        if prefix:
+            candidates.append(Path(prefix) / 'GnuPG' / 'bin' / 'gpg.exe')
+    return next((str(path) for path in candidates if path.is_file()), '')
+
+
+def _verify_openpgp(installer, signature, work):
+    executable = _local_gpg()
+    if not executable:
+        return False
+    home = work / 'gnupg'
+    home.mkdir(parents=True, exist_ok=True)
+    base = [executable, '--batch', '--no-tty', '--homedir', str(home)]
+    options = dict(capture_output=True, text=True, timeout=120,
+                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=False)
+    located = subprocess.run(base + ['--auto-key-locate', 'nodefault,wkd', '--locate-keys', 'torbrowser@torproject.org'], **options)
+    if located.returncode:
+        return False
+    listing = subprocess.run(base + ['--with-colons', '--list-keys', TOR_SIGNING_FINGERPRINT], **options)
+    if listing.returncode or TOR_SIGNING_FINGERPRINT not in listing.stdout.replace(' ', ''):
+        raise RuntimeError('The Tor Browser OpenPGP signing key fingerprint did not match the Tor Project key.')
+    verified = subprocess.run(base + ['--verify', str(signature), str(installer)], **options)
+    if verified.returncode:
+        detail = (verified.stderr or verified.stdout).strip().splitlines()
+        raise RuntimeError('The Tor Browser installer failed OpenPGP verification' + (f': {detail[-1]}' if detail else '.'))
+    return True
+
+
+def install_browser(cfg):
+    """Download, verify, and install the official Windows Tor Browser bundle."""
+    if os.name != 'nt':
+        raise RuntimeError('Automatic Tor Browser installation is currently supported on Windows only.')
+    with _LAUNCH_LOCK:
+        existing = find_installation(cfg)
+        if existing:
+            return existing
+        release = release_download()
+        local = Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData' / 'Local'))
+        work = local / 'McCode' / 'TorBootstrap'
+        work.mkdir(parents=True, exist_ok=True)
+        installer = work / 'tor-browser-windows-x86_64-portable.exe'
+        signature = work / 'tor-browser-windows-x86_64-portable.exe.asc'
+        try:
+            _download_release_file(release['binary'], installer)
+            _download_release_file(release['sig'], signature)
+            _verify_authenticode(installer)
+            _verify_openpgp(installer, signature, work)
+
+            destination = Path.home() / 'Desktop' / 'Tor Browser'
+            if destination.exists() or destination.is_symlink():
+                backup = destination.with_name(destination.name + '.incomplete-backup-' + time.strftime('%Y%m%d-%H%M%S'))
+                destination.rename(backup)
+            command = '"' + str(installer.resolve()) + '" /S /D=' + str(destination)
+            result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL, timeout=300,
+                                    creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), check=False)
+            if result.returncode:
+                raise RuntimeError(f'The Tor Browser installer exited with code {result.returncode}.')
+            deadline = time.monotonic() + 30
+            install = None
+            while time.monotonic() < deadline:
+                candidate = find_installation(cfg)
+                if candidate and os.path.normcase(str(candidate['firefox'])).startswith(os.path.normcase(str(destination))):
+                    install = candidate
+                    break
+                time.sleep(1)
+            if not install:
+                raise RuntimeError('The Tor Browser installer finished but McCode could not find the new bundle.')
+            install['bootstrapped'] = True
+            install['bootstrap_version'] = release['version']
+            return install
+        finally:
+            installer.unlink(missing_ok=True)
+            signature.unlink(missing_ok=True)
+
+
 def _powershell_quote(value):
     return "'" + str(value).replace("'", "''") + "'"
 
 
-def _bundle_process_running(executable, listen_port=None):
+def _bundle_process_running(executable, listen_port=None, *, strict=False):
     """Check the exact bundled executable path; another Tor process is insufficient."""
     if os.name != 'nt':
         try:
@@ -223,21 +386,27 @@ def _bundle_process_running(executable, listen_port=None):
                            "-ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess); ")
         condition = " -and ($owners -contains $_.ProcessId)"
     command = (
-        f"$expected={expected}; " + select_listener +
+        "$ErrorActionPreference='Stop'; " + f"$expected={expected}; " + select_listener +
         "$process=Get-CimInstance Win32_Process -Filter \"Name='" +
-        Path(executable).name + "'\" -ErrorAction SilentlyContinue | "
+        Path(executable).name + "'\" -ErrorAction Stop | "
         "Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath,$expected,[StringComparison]::OrdinalIgnoreCase)"
         + condition + " }; "
         "if($process){'running'}else{'stopped'}"
     )
     try:
         result = subprocess.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', command],
+                                env={k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'},
                                 capture_output=True, text=True, timeout=8,
                                 creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0),
                                 check=False)
-        return result.returncode == 0 and result.stdout.strip().casefold() == 'running'
+        state = result.stdout.strip().casefold()
+        if result.returncode == 0 and state in ('running', 'stopped'):
+            return state == 'running'
     except (OSError, subprocess.SubprocessError):
-        return False
+        pass
+    if strict:
+        raise RuntimeError('Could not check for an existing Tor Browser. Retry when Windows responds.')
+    return False
 
 
 def _status(install):
@@ -258,13 +427,19 @@ def _status(install):
 
 def _launch(install):
     with _LAUNCH_LOCK:
-        if _bundle_process_running(install['firefox']):
+        key = os.path.normcase(os.path.realpath(install['firefox']))
+        process = _LAUNCHED.get(key)
+        if process is not None and process.poll() is None:
+            return False
+        _LAUNCHED.pop(key, None)
+        if _bundle_process_running(install['firefox'], strict=True):
             return False
         from .tor_bidi import ENDPOINT_FILE, record_endpoint
         ENDPOINT_FILE.unlink(missing_ok=True)
         process = subprocess.Popen([str(install['firefox']), '--remote-debugging-port', '0'],
                                    cwd=str(install['browser_dir']), stdin=subprocess.DEVNULL,
                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, close_fds=True)
+        _LAUNCHED[key] = process
         threading.Thread(target=record_endpoint, args=(process, process.stdout), daemon=True).start()
         return True
 
@@ -280,9 +455,11 @@ def run(cfg, args, *, embedded_window=None):
     if action not in {'status', 'launch', 'open_url'}:
         raise ValueError('Tor Browser action must be status, launch, or open_url.')
     install = find_installation(cfg)
+    if not install and action == 'launch':
+        install = install_browser(cfg)
     if not install:
         return {'installed': False, 'tor_connected': False,
-                'message': 'Tor Browser was not found. Install the official Tor Browser bundle or set MCCODE_TOR_BROWSER_PATH; McCode will not use a direct-network fallback.'}
+                'message': 'Tor Browser was not found. Open the McCode Tor Browser tab to install it automatically, or set MCCODE_TOR_BROWSER_PATH; McCode will not use a direct-network fallback.'}
     if action == 'status':
         return _status(install)
     if action == 'launch':

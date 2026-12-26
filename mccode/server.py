@@ -1,11 +1,11 @@
-import asyncio,base64,hashlib,json,re,uuid,secrets,time
+import asyncio,base64,hashlib,json,os,re,tempfile,uuid,secrets,time
 from pathlib import Path
 import httpx
 from fastapi import FastAPI,Request,HTTPException,UploadFile,File,Form
 from fastapi.responses import FileResponse,StreamingResponse,JSONResponse
 from fastapi.staticfiles import StaticFiles
 from .store import ROOT,DATA,config,save_config,chats,get_chat,save_chat,memory,log_event,chat_events,db
-from .agent import run_agent,profile_config,completion,text_context,active_roster_manager
+from .agent import context_window,run_agent,profile_config,completion,text_context,active_roster_manager
 from .harness2 import run_task,settings as harness2_settings
 from .harness2.engine import jev_profile_id as harness2_jev_profile_id
 from .tools import ToolRuntime,hidden_process_options,TOOLS
@@ -14,23 +14,51 @@ from . import bot_roster
 from . import build_identity
 from . import team_assignments
 from . import workspace_guard
+from .event_buffer import EventBuffer
 from . import cybersecurity
 from . import decompilation
 from contextlib import asynccontextmanager
 from .runpod_control import controller as runpod, settings as runpod_settings, validate as validate_runpod, base_url as runpod_url
+
+OFFLINE_MONITOR = None
+
+async def offline_prompt_monitor():
+    while True:
+        await asyncio.sleep(45)
+        try:
+            from .collaboration import activate_due_offline, pending_offline_items
+            if pending_offline_items():
+                await activate_due_offline(config(), automatic=True)
+        except Exception:
+            pass
+
 
 @asynccontextmanager
 async def lifespan(app):
     await runpod.startup()
     from . import schedules
     await schedules.start()
+    global OFFLINE_MONITOR
+    if OFFLINE_MONITOR is None or OFFLINE_MONITOR.done():
+        OFFLINE_MONITOR=asyncio.create_task(offline_prompt_monitor())
     from . import mobile
     try:await mobile.startup()
     except Exception as exc:(ROOT/'data'/'phone-start-error.log').write_text(str(exc),'utf-8')
     yield
+    await showme.shutdown()
+    await director.shutdown()
+    await presenter.shutdown()
+    await missions.shutdown()
     await runpod.shutdown()
     await mobile.stop()
     await schedules.stop()
+    health_task=_profile_health.get('task')
+    if health_task and not health_task.done():
+        health_task.cancel()
+        await asyncio.gather(health_task,return_exceptions=True)
+    if OFFLINE_MONITOR and not OFFLINE_MONITOR.done():
+        OFFLINE_MONITOR.cancel()
+        await asyncio.gather(OFFLINE_MONITOR,return_exceptions=True)
     pending=[r['task'] for r in RUNS.values() if not r['task'].done()]
     for task in pending:task.cancel()
     if pending:await asyncio.gather(*pending,return_exceptions=True)
@@ -41,9 +69,16 @@ async def lifespan(app):
         if p.returncode is None:p.terminate()
 
 from .vault_routes import router as vault_router
+from .innovation_routes import router as innovation_router
 from .tool_directory import desktop_task
 app=FastAPI(title='McCode²',lifespan=lifespan)
 app.include_router(vault_router)
+from . import missions, showme, director, presenter
+app.include_router(missions.router)
+app.include_router(showme.router)
+app.include_router(director.router)
+app.include_router(presenter.router)
+app.include_router(innovation_router)
 RUNS={}
 SPEECH={}
 LIVE_BROWSER_REQUEST=re.compile(
@@ -68,7 +103,10 @@ def needs_live_browser(text, history=()):
 @app.get('/api/health')
 async def health():
     """Fast local liveness probe used by the desktop backend supervisor."""
-    return {'ok':True,'service':'mccode'}
+    from .memory_stats import process_memory
+    event_bytes=sum(getattr(r.get('events'),'bytes',0) for r in RUNS.values())
+    return {'ok':True,'service':'mccode','memory':process_memory(),
+            'runs':{'total':len(RUNS),'active':sum(1 for r in RUNS.values() if r.get('task') is not None and not r['task'].done()),'event_buffer_bytes':event_bytes}}
 
 @app.get('/api/version')
 async def version():
@@ -91,6 +129,9 @@ async def local_only(request,call_next):
 @app.get('/')
 async def index():return FileResponse(ROOT/'web'/'index.html')
 
+@app.get('/innovations')
+async def innovations_page():return FileResponse(ROOT/'web'/'innovations.html')
+
 @app.get('/api/kaggle/quota')
 async def kaggle_quota():
     return await kaggle_chat.quota()
@@ -112,6 +153,15 @@ async def get_config():
     cfg['runpod']['unlimited_session_supported']=True
     cfg['kaggle_direct_available']=kaggle_chat.installed()
     return cfg
+
+@app.post('/api/config/harness2')
+async def set_harness2(request:Request):
+    enabled=(await request.json()).get('enabled')
+    if not isinstance(enabled,bool):
+        raise HTTPException(400,'Harness mode must be true or false.')
+    async with runpod.lock:
+        save_config(config() | {'h2_enabled':enabled})
+    return {'saved':True}
 
 @app.post('/api/config')
 async def set_config(request:Request):
@@ -136,6 +186,7 @@ async def _set_config(request:Request):
         provider_ids={p['id'] for p in value['providers']}
         if any(p['provider'] not in provider_ids or not p['model'].strip() for p in value['profiles']):raise ValueError('Each model profile needs a valid provider and model ID.')
         if any(not p['base_url'].startswith(('http://','https://')) for p in value['providers']):raise ValueError('Provider URLs must start with http:// or https://.')
+        if any('context_tokens' in p and (type(p['context_tokens']) is not int or p['context_tokens']<1) for p in value['profiles']):raise ValueError('Context window must be a positive whole number of tokens.')
         if any(int(p.get('max_tokens',value['max_tokens']))<1 for p in value['profiles']):raise ValueError('Profile token limits must be positive.')
         if int(value.get('context_chars',160000))<1000:raise ValueError('Context threshold must be at least 1000 characters.')
         if not isinstance(value.get('mcp_servers',{}),dict):raise ValueError('MCP servers must be a JSON object.')
@@ -340,15 +391,86 @@ async def colab_v1_proxy(path:str,request:Request):
     passthrough={k:v for k,v in response.headers.items() if k.lower() in ('content-type','cache-control')}
     return StreamingResponse(relay(),status_code=response.status_code,headers=passthrough)
 
+async def _cybersecurity_body(request:Request)->dict:
+    try:value=await request.json()
+    except Exception:raise HTTPException(400,'Expected a JSON request body.')
+    if not isinstance(value,dict):raise HTTPException(400,'Expected a JSON object.')
+    return value
+
 @app.get('/api/cybersecurity/tools')
-async def cybersecurity_tools():return cybersecurity.tools_status()
+async def cybersecurity_tools():return await asyncio.to_thread(cybersecurity.tools_status)
 
 @app.post('/api/cybersecurity/scan')
 async def cybersecurity_scan(request:Request):
+    value=await _cybersecurity_body(request)
     try:
-        value=await request.json()
-        result=await cybersecurity.scan_origin(value.get('target',''),authorized=value.get('authorized') is True,check_ports=value.get('check_ports') is True)
-        return result
+        return await cybersecurity.scan_origin(value.get('target',''),authorized=value.get('authorized') is True,check_ports=value.get('check_ports') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/dns')
+async def cybersecurity_dns(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.dns_lookup(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/tls')
+async def cybersecurity_tls(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.tls_inspect(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/probe')
+async def cybersecurity_probe(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.http_probe(value.get('target',''),authorized=value.get('authorized') is True,path=value.get('path','/'),method=value.get('method','GET'),headers=value.get('headers'))
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/cors')
+async def cybersecurity_cors(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.cors_check(value.get('target',''),authorized=value.get('authorized') is True,origin=value.get('origin','https://example.com'))
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/methods')
+async def cybersecurity_methods(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.methods_check(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/securitytxt')
+async def cybersecurity_securitytxt(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.security_txt(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/robots')
+async def cybersecurity_robots(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.robots_txt(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/fingerprint')
+async def cybersecurity_fingerprint(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.fingerprint(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/ports')
+async def cybersecurity_ports(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.port_scan(value.get('target',''),authorized=value.get('authorized') is True,ports=value.get('ports'),banners=value.get('banners') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/subdomains')
+async def cybersecurity_subdomains(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return await cybersecurity.ct_subdomains(value.get('target',''),authorized=value.get('authorized') is True)
+    except ValueError as exc:raise HTTPException(400,str(exc))
+
+@app.post('/api/cybersecurity/hash')
+async def cybersecurity_hash(request:Request):
+    value=await _cybersecurity_body(request)
+    try:return cybersecurity.hash_text(value.get('text',''),value.get('algorithm','sha256'))
     except ValueError as exc:raise HTTPException(400,str(exc))
 
 @app.get('/api/decompilation/status')
@@ -451,12 +573,28 @@ async def models(request:Request):
 @app.get('/api/chats')
 async def list_chats():return chats()
 
+def _event_for_ui(value, depth=0):
+    """Bound historic activity payloads sent to the browser.
+
+    Full fidelity remains in the durable events table and reality capsules;
+    restored progress panels only need enough context to explain what happened.
+    """
+    if isinstance(value,str):
+        return value if len(value)<=8000 else value[:8000]+chr(10)+'… [historic event truncated; full record remains in the activity log]'
+    if isinstance(value,list):
+        return [_event_for_ui(item,depth+1) for item in value]
+    if isinstance(value,dict):
+        return {key:_event_for_ui(item,depth+1) for key,item in value.items()}
+    return value
+
 @app.get('/api/chats/{id}')
-async def chat(id:str):
+async def chat(id:str,request:Request=None):
     result=get_chat(id)
     if not result:raise HTTPException(404,'Chat not found')
     team,team_manager=chat_team_state(id)
-    return result | {'events':chat_events(id),'queue':chat_queue.listing(id),'goal':goals_load().get(id),
+    from .working_context import estimate
+    result['working_context']=estimate(id,result['messages'])
+    return result | {'events':[_event_for_ui(event) for event in chat_events(id,limit=None if request is not None and request.query_params.get('events')=='full' else 240)],'queue':chat_queue.listing(id),'goal':goals_load().get(id),
                      'team':team,'team_manager':team_manager}
 
 @app.get('/api/threads/{ref}')
@@ -541,14 +679,15 @@ async def compact_chat(id:str,request:Request):
     if active:
         run=active[1]
         if run.get('compact_task') and not run['compact_task'].done():return {'compacting':True,'message':'Compaction already in progress'}
-        snapshot=json.loads(json.dumps(run['messages']))
+        snapshot_source=(get_chat(id) or existing)['messages'] if run['task'].done() else run.get('messages',[])
+        snapshot=json.loads(json.dumps(snapshot_source))
         cut=next((i for i in range(len(snapshot)-3,0,-1) if snapshot[i]['role'] in ('user','assistant')),None)
         if not cut:return {'compacted':False,'message':'Nothing to compact yet'}
         async def summarize_active():
             from .agent import recent_prompts
             try:
                 await run['emit']({'type':'status','message':'Compacting context in background; current work continues.'})
-                p,_=profile_config(cfg,profile);window=int(p.get('context_tokens') or 128000)
+                p,provider=profile_config(cfg,profile);window=context_window(cfg,p,provider)
                 budget=min(120000,max(4000,int(window*1.5)))
                 text=text_context(snapshot[:cut])
                 excerpt=text if len(text)<=budget else text[:budget//4]+'\n[Middle omitted]\n'+text[-budget*3//4:]
@@ -565,14 +704,22 @@ async def compact_chat(id:str,request:Request):
                     run['control'].compaction=payload;run['control'].signal()
             except asyncio.CancelledError:raise
             except Exception as exc:await run['emit']({'type':'status','message':'Compaction failed; original context retained: '+str(exc)})
-        run['compact_task']=asyncio.create_task(summarize_active())
+        compact_task=asyncio.create_task(summarize_active())
+        run['compact_task']=compact_task
+        def release_compact_task(completed):
+            # A compaction can outlive the agent run it was prepared for. Once
+            # both are finished, remove the task object so its captured message
+            # snapshot is not kept resident with the completed run entry.
+            if run.get('compact_task') is completed and run['task'].done():
+                run.pop('compact_task',None)
+        compact_task.add_done_callback(release_compact_task)
         return {'compacting':True,'message':'Compacting in background. Active tools continue.'}
     messages=existing['messages']
     if len(messages)<=4:return {'compacted':False,'message':'Nothing to compact yet'}
     cut=next((i for i in range(len(messages)-3,0,-1) if messages[i]['role'] in ('user','assistant')),None)
     if not cut:return {'compacted':False,'message':'Nothing to compact yet'}
-    p,_=profile_config(cfg,profile)
-    window=int(p.get('context_tokens') or 128000)
+    p,provider=profile_config(cfg,profile)
+    window=context_window(cfg,p,provider)
     text=text_context(messages[:cut])
     budget=min(120000,max(20000,int(window*3*0.5)))
     req=[{'role':'system','content':'Summarize the conversation for continuation. Preserve requests, decisions, paths, results and outstanding tasks.'}]
@@ -626,7 +773,7 @@ async def branch_chat(id:str,request:Request):
     return {'chat_id':branch_id,'title':title,'draft':messages[index].get('content',''),'branched_from':id,'branch_index':index}
 
 @app.get('/api/runs')
-async def active_runs():return [{'kaggle':bool(r.get('kaggle')),'run_id':id,'chat_id':r['chat_id'],'history_count':r['history_count'],'goal':r.get('goal'),'goal_paused':r['control'].goal_paused,'goal_started':r.get('goal_started'),'goal_elapsed_ms':r.get('goal_elapsed_ms'),'goal_running_since':r.get('goal_running_since'),'team':bool(r.get('team')),'team_manager':r.get('team_manager')} for id,r in RUNS.items() if not r['task'].done()]
+async def active_runs():return [{'kaggle':bool(r.get('kaggle')),'run_id':id,'chat_id':r['chat_id'],'history_count':r['history_count'],'goal':r.get('goal'),'persistent':r.get('persistent',False),'goal_paused':r['control'].goal_paused,'goal_started':r.get('goal_started'),'goal_elapsed_ms':r.get('goal_elapsed_ms'),'goal_running_since':r.get('goal_running_since'),'team':bool(r.get('team')),'team_manager':r.get('team_manager')} for id,r in RUNS.items() if not r['task'].done()]
 
 @app.get('/api/memory')
 async def get_memory():return memory()
@@ -678,7 +825,6 @@ async def bot_computer_action(request:Request):
     try:
         if action=='start':return await bot_runtime.start()
         if action=='stop':return await bot_runtime.stop()
-        if action=='command':return await bot_runtime.command(value.get('command'),value.get('timeout',120))
         if action in ('snapshot','restore'):
             return await bot_runtime.snapshot(value.get('name'),restore=action=='restore')
         raise ValueError('Unknown bot computer action.')
@@ -721,23 +867,7 @@ async def inspect_workspace(path:str=''):
     return workspace_guard.inspect(selected)
 
 
-@app.post('/api/workspace/select')
-async def select_workspace(request:Request):
-    from .store import SCRATCH
-    value=await request.json()
-    path=value.get('workspace','') if isinstance(value,dict) else ''
-    path=path.strip().strip('"') if isinstance(path,str) else ''
-    if path == '__scratch__': path=SCRATCH
-    if not path or not Path(path).is_absolute():
-        raise HTTPException(400,'Enter the full path of an existing folder.')
-    if not Path(path).is_dir():
-        if value.get('create') is True:
-            try:Path(path).mkdir(parents=True,exist_ok=True)
-            except OSError as exc:raise HTTPException(400,f'Could not create that folder: {exc}')
-        else:
-            raise HTTPException(400,'Enter the full path of an existing folder.')
-    workspace=str(Path(path).resolve())
-    chat_id=value.get('chat_id')
+async def persist_workspace_selection(workspace,chat_id=None):
     async with runpod.lock:
         cfg=config()
         if chat_id:
@@ -751,6 +881,36 @@ async def select_workspace(request:Request):
         else:
             save_config(cfg|{'workspace':workspace})
     return {'workspace':workspace}
+
+
+def scratch_workspace_path():
+    override=os.environ.get('MCCODE_SCRATCH_WORKSPACE','').strip()
+    return Path(override) if override else Path(tempfile.gettempdir())/'McCode Scratch Project'
+
+
+@app.post('/api/workspace/scratch')
+async def select_scratch_workspace():
+    path=scratch_workspace_path()
+    try:path.mkdir(parents=True,exist_ok=True)
+    except OSError as exc:raise HTTPException(400,f'Could not create the scratch folder: {exc}')
+    return await persist_workspace_selection(str(path.resolve()))
+
+
+@app.post('/api/workspace/select')
+async def select_workspace(request:Request):
+    value=await request.json()
+    path=value.get('workspace','') if isinstance(value,dict) else ''
+    path=path.strip().strip('"') if isinstance(path,str) else ''
+    if not path or not Path(path).is_absolute():
+        raise HTTPException(400,'Enter the full path of an existing folder.')
+    if not Path(path).is_dir():
+        if value.get('create') is True:
+            try:Path(path).mkdir(parents=True,exist_ok=True)
+            except OSError as exc:raise HTTPException(400,f'Could not create that folder: {exc}')
+        else:
+            raise HTTPException(400,'Enter the full path of an existing folder.')
+    workspace=str(Path(path).resolve())
+    return await persist_workspace_selection(workspace,value.get('chat_id'))
 
 def record_instruction(request,chat_id,run_id=''):
     log_event(chat_id,run_id,{'type':'instruction_received','source':'phone' if request.headers.get('x-mccode-source')=='phone' else 'desktop','client_id':request.headers.get('x-mccode-client','')})
@@ -831,7 +991,7 @@ def set_goal_paused(chat_id,paused,now=None):
     goals_save(chat_id,rec)
     return rec
 
-def begin_goal(chat_id,text,maximum):
+def begin_goal(chat_id,text,maximum,persistent=False):
     prior=goals_load().get(chat_id) or {}
     now=time.time()
     try:started=float(prior.get('started') or 0)
@@ -839,21 +999,44 @@ def begin_goal(chat_id,text,maximum):
     if started<=0:started=now
     record={'text':text,'max':maximum,'started':started,'paused':False,
             'elapsed_ms':goal_elapsed_ms(prior,now),'running_since':now}
+    if persistent:record['persistent']=True
     goals_save(chat_id,record)
     return record
 
+def capsule_safe_payload(value,depth=0):
+    if depth>5:return '[depth truncated]'
+    if isinstance(value,str):return value if len(value)<=1500 else value[:1500]+'…[truncated]'
+    if isinstance(value,dict):return {str(k)[:120]:capsule_safe_payload(v,depth+1) for k,v in list(value.items())[:80]}
+    if isinstance(value,(list,tuple)):return [capsule_safe_payload(v,depth+1) for v in list(value)[:40]]
+    if isinstance(value,(int,float,bool)) or value is None:return value
+    return str(value)[:500]
+
+
+def persistent_request(a,direct=False):
+    match=re.match(r'^/persist(?:ent)?(?:\s+|$)',str(a.get('message') or ''),re.I)
+    if not match and a.get('persistent') is not True:return a
+    content=a['message'][match.end():].strip() if match else str(a.get('message') or '').strip()
+    if not content:raise HTTPException(400,'Give /persist a task.')
+    return {**a,'persistent':True,'goal':True,'harness2':False,'message':content}
+
 async def launch_run(a,*,direct=False):
+    a=persistent_request(a,direct)
     if (a.get('profile')==kaggle_chat.PROFILE)!=direct:
         raise HTTPException(400,'Kaggle is only available for explicit messages in the composer.')
     if direct:
         if not kaggle_chat.installed():raise HTTPException(409,'Kaggle runtime is unavailable on this computer.')
-        if a.get('team') or a.get('goal') or a.get('images'):
+        if a.get('team') or (a.get('goal') and not a.get('persistent')) or a.get('images'):
             raise HTTPException(400,'Kaggle accepts single text messages. Turn off Team and Goal and remove attachments.')
         if any(r.get('kaggle') and not r['task'].done() for r in RUNS.values()):
             raise HTTPException(409,'A Kaggle job is already running. Wait for its reply.')
     cfg=config()
-    try:harness2_settings(cfg)
-    except (ValueError,TypeError) as exc:raise HTTPException(400,str(exc))
+    from . import pc_assist
+    cfg=pc_assist.configure(cfg,a,direct)
+    requested=a.get('harness2')
+    if requested is not None and not isinstance(requested,bool):
+        raise HTTPException(400,'Harness mode must be true or false.')
+    if requested is not None:
+        cfg=cfg | {'h2_enabled':requested}
     id=a.get('chat_id') or uuid.uuid4().hex
     existing=get_chat(id)
     workspace=a.get('workspace') or (existing or {}).get('workspace') or cfg.get('workspace','')
@@ -864,6 +1047,7 @@ async def launch_run(a,*,direct=False):
     if workspace_info['kind']=='build-output' and not a.get('allow_build_output'):
         raise HTTPException(409,detail={'code':'build_output_workspace',**workspace_info})
     team,manager=_resolve_team_activation(cfg,id,existing,a.get('team'))
+    if cfg.get('_pc_assist') and team:raise HTTPException(400,'Switch to a solo chat for PC Assist.')
     if direct and team:raise HTTPException(400,'Switch to a solo chat for Kaggle.')
     if not team and not direct:
         try:profile_config(cfg,a.get('profile'))
@@ -887,8 +1071,11 @@ async def launch_run(a,*,direct=False):
     if not text:text='Please inspect the attached image'+('s' if len(image_parts)!=1 else '')+' and help me with it.'
     if direct and len(text.encode('utf8'))>kaggle_chat.LIMIT:raise HTTPException(400,'Kaggle accepts up to 14,000 UTF-8 bytes per message.')
     live_browser=not direct and needs_live_browser(text,(existing or {}).get('messages',[]))
-    use_h2=not direct and cfg.get('h2_enabled',True) and not image_parts and not team and not live_browser
-    if use_h2 and harness2_settings(cfg)['mode']=='parallel' and not harness2_jev_profile_id(cfg):
+    use_h2=not direct and cfg.get('h2_enabled') is True and not image_parts and not team and not live_browser
+    if use_h2:
+        try:mode=harness2_settings(cfg)['mode']
+        except (ValueError,TypeError) as exc:raise HTTPException(400,str(exc))
+    if use_h2 and mode=='parallel' and not harness2_jev_profile_id(cfg):
         raise HTTPException(409,'Harness² needs a configured model profile named JEV for its decision maker. Add the JEV profile in Settings; no model request or task will start until it is configured.')
     if len(RUNS)>30:
         for old in [key for key,r in RUNS.items() if r['task'].done()][:-10]:RUNS.pop(old,None)
@@ -908,14 +1095,33 @@ async def launch_run(a,*,direct=False):
     expanded_text,thread_refs=(text,[]) if direct else expand_thread_references(text,exclude_id=id)
     messages.append({'role':'user','content':([{'type':'text','text':expanded_text}]+[{'type':'text','text':'Attached image: '+str(image['name'])} for image in images]+image_parts) if image_parts else expanded_text});title=existing['title'] if existing else text[:70]
     save_chat(id,title,messages,cfg.get('workspace'))
-    run_id=uuid.uuid4().hex;events=[];changed=asyncio.Event();control=chat_queue.Steering(id);history_count=len(messages)
+    run_id=uuid.uuid4().hex;events=EventBuffer();changed=asyncio.Event();control=chat_queue.Steering(id);history_count=len(messages)
+    cfg['_run_id']=run_id;cfg['_chat_id']=id
     goal={'text':a['message'],'max':int(a.get('goal_max') or cfg.get('goal_loop_max') or 0)} if a.get('goal') else None
-    goal_record=begin_goal(id,goal['text'],goal['max']) if goal else None
+    if goal and a.get('persistent') is True:goal['persistent']=True
+    goal_record=begin_goal(id,goal['text'],goal['max'],bool(goal.get('persistent'))) if goal else None
+    capsule_record=None
+    message_holder={'messages':messages}
     async def emit(event):
         events.append(event);changed.set()
         if event['type']!='delta':
             log_event(id,run_id,event)
-            save_chat(id,title,messages)
+            current_messages=message_holder.get('messages')
+            if current_messages is not None:save_chat(id,title,current_messages)
+            if capsule_record and not capsule_record.get('closed') and event.get('type') not in ('delta','tool_progress','capsule_finished'):
+                try:
+                    from .capsules import store_for
+                    await asyncio.to_thread(store_for(cfg['workspace']).event,capsule_record['id'],'agent_'+str(event.get('type','event')),capsule_safe_payload(event))
+                except Exception:
+                    pass
+    if not direct and (a.get('evidence_capsule') or cfg.get('capsules_auto')):
+        try:
+            from .capsules import store_for
+            capsule_record=await asyncio.to_thread(store_for(cfg['workspace']).start,text,chat_id=id,run_id=run_id,capture=bool(a.get('evidence_capture',True)))
+            cfg['_capsule']={'id':capsule_record['id'],'workspace':cfg['workspace']}
+            await emit({'type':'status','agent':'capsule','message':'Reality capsule started: '+capsule_record['id'],'capsule_id':capsule_record['id']})
+        except Exception as exc:
+            await emit({'type':'status','agent':'capsule','message':'Reality capsule unavailable: '+str(exc)[:500]})
     team_kwargs={'team':True} if team else {}
     team_manager=_public_team_manager(manager)
     if team:
@@ -924,29 +1130,63 @@ async def launch_run(a,*,direct=False):
                     'message':'Manager-led team chat active'})
         await emit({'type':'status','agent':team_manager['name'],'phase':'team_routing',
                     'message':'Team coordinator runs directly; whole-chat Harness² is not active for the manager. The manager can choose per-assignment Harness² for individual roster workers.'})
+    permissions = {}
+
+    async def private_permission(payload):
+        choices = {item['kind']: item['optionId'] for item in payload.get('options', [])
+                   if item.get('kind') in ('allow_once', 'reject_once') and item.get('optionId')}
+        if 'allow_once' not in choices:
+            return choices.get('reject_once')
+        permission_id = uuid.uuid4().hex
+        decision = asyncio.get_running_loop().create_future()
+        permissions[permission_id] = (choices, decision)
+        tool = payload.get('toolCall') or {}
+        try:
+            await emit({'type': 'private_permission', 'permission_id': permission_id,
+                        'title': str(tool.get('title') or 'Private solver tool request')[:500],
+                        'detail': json.dumps(tool.get('rawInput') or {}, ensure_ascii=False)[:2000],
+                        'workspace': str(cfg['workspace'])})
+            return await decision
+        finally:
+            permissions.pop(permission_id, None)
+            await emit({'type': 'private_permission_resolved', 'permission_id': permission_id})
+
     async def work():
         current_cfg=cfg;current_profile=a.get('profile')
         current_message=expanded_text
         try:
             if direct:
+                if goal and goal.get('persistent'):
+                    from . import persist_text
+                    start_at=len(messages)
+                    async def respond(prompt):
+                        recent='\n'.join(m['role']+': '+m['content'] for m in messages[start_at:][-4:] if isinstance(m.get('content'),str))
+                        room=kaggle_chat.LIMIT-len(prompt.encode())-2
+                        if room<0:raise ValueError('Shorten the objective to fit the Kaggle worker prompt.')
+                        tail=recent.encode()[-room:].decode(errors='ignore') if room else ''
+                        return await kaggle_chat.reply(prompt+'\n'+tail,emit,id)
+                    await persist_text.run(goal,messages,control,emit,respond)
+                    return
                 answer=await kaggle_chat.reply(text,emit,id)
                 messages.append({'role':'assistant','content':answer})
                 await emit({'type':'message','agent':'McCode','model':'kaggle','id':uuid.uuid4().hex,'content':answer})
                 return
             for ref in thread_refs:
                 await emit({'type':'thread_referenced','agent':'McCode','thread_id':ref['id'],'title':ref['title'],'message':f"Linked thread {ref['id'][:8]} ({ref['title'][:50]})"})
-            if image_parts and cfg.get('h2_enabled',True):
+            if image_parts and cfg.get('h2_enabled') is True:
                 await emit({'type':'status','agent':'McCode','phase':'vision','message':'Image request routed through the selected vision model; Harness² multi-trial mode is skipped for this request so the image pixels reach the model.'})
-            if live_browser and cfg.get('h2_enabled',True) and not team:
+            if live_browser and cfg.get('h2_enabled') is True and not team:
                 await emit({'type':'status','agent':'McCode','phase':'browser_routing',
                             'message':'Interactive request routed to the agent with access to the live desktop.'})
+            run_h2=use_h2
             while True:
-                if use_h2 and not needs_live_browser(current_message,messages[:-1]):
+                if run_h2 and not needs_live_browser(current_message,messages[:-1]):
                     final=await run_task(current_cfg,current_message,emit,profile=current_profile,
                                          control=control,history=messages,goal=goal,**team_kwargs)
                     messages.append({'role':'assistant','content':final})
                     await emit({'type':'message','agent':'McCode','id':uuid.uuid4().hex,'content':final})
                 else:
+                    current_cfg['_private_permission'] = private_permission
                     # Single agent: run_agent appends replies to history and emits
                     # its own message events; recording them again would double.
                     final=await run_agent(current_cfg,messages,emit,profile=current_profile,
@@ -962,7 +1202,8 @@ async def launch_run(a,*,direct=False):
                 item=chat_queue.take(id)
                 if not item:break
                 try:
-                    current_cfg=config()|{'workspace':cfg['workspace'],'_browser_session':id}
+                    current_cfg=config()|{'workspace':cfg['workspace'],'_browser_session':id,'_run_id':run_id,'_chat_id':id}
+                    if capsule_record:current_cfg['_capsule']={'id':capsule_record['id'],'workspace':cfg['workspace']}
                     current_profile=item.get('profile') or current_profile
                     if team:active_roster_manager(current_cfg|{'_team_manager_active':True})
                     else:profile_config(current_cfg,current_profile)
@@ -970,6 +1211,8 @@ async def launch_run(a,*,direct=False):
                     chat_queue.restore(item['id']);raise
                 messages.append({'role':'user','content':item['message']})
                 current_message=item['message']
+                # Each queued task starts with the latest saved checkbox state.
+                run_h2=not direct and current_cfg.get('h2_enabled') is True and not image_parts and not team
                 await emit({'type':'queued_message','content':item['message'],'queue_id':item['id']})
                 await emit({'type':'queue_state',**chat_queue.listing(id)})
         except asyncio.CancelledError:
@@ -979,18 +1222,45 @@ async def launch_run(a,*,direct=False):
             chat_queue.pause(id)
             await emit({'type':'error','message':str(exc)})
         finally:
+            if capsule_record:
+                try:
+                    outcome='failed' if events.count('error') else 'stopped' if events.count('stopped') else 'completed'
+                    final_text=''
+                    for message in reversed(messages):
+                        if message.get('role')=='assistant' and message.get('content'):
+                            final_text=str(message.get('content'))[-8000:]
+                            break
+                    from .capsules import store_for
+                    finished=await asyncio.to_thread(store_for(cfg['workspace']).finish,capsule_record['id'],result=final_text,status=outcome)
+                    capsule_record['closed']=True
+                    await emit({'type':'capsule_finished','agent':'capsule','capsule_id':capsule_record['id'],'status':outcome,'trust':finished.get('trust'),'message':'Reality capsule finished with trust score '+str((finished.get('trust') or {}).get('score',0))+'/100'})
+                except Exception as exc:
+                    await emit({'type':'status','agent':'capsule','message':'Reality capsule finish failed: '+str(exc)[:500]})
             if goal:
-                achieved=any(e.get('type')=='goal_done' for e in events)
+                achieved=bool(events.count('goal_done'))
                 cancelled=control.goal_paused=='cancelled' or not goals_load().get(id)
                 if achieved or cancelled:goals_save(id,None)
                 else:
                     set_goal_paused(id,True)
             save_chat(id,title,messages)
             await emit({'type':'queue_state',**chat_queue.listing(id)})
-            await emit({'type':'done'})
+            from .working_context import estimate
+            await emit({'type':'done','working_context':estimate(id,messages)})
     task=asyncio.create_task(work())
-    RUNS[run_id]={'kaggle':direct,'task':task,'events':events,'changed':changed,'chat_id':id,'control':control,'emit':emit,'messages':messages,'history_count':history_count,'goal':goal['text'] if goal else None,'goal_obj':goal,'goal_started':goal_record['started'] if goal_record else None,'goal_elapsed_ms':goal_record['elapsed_ms'] if goal_record else None,'goal_running_since':goal_record['running_since'] if goal_record else None,'harness2':use_h2,'workspace':cfg['workspace'],'allow_build_output':bool(a.get('allow_build_output')),'team':team,'team_manager':team_manager}
-    return {'run_id':run_id,'chat_id':id,'kaggle':direct,'history_count':history_count,'goal':goal['text'] if goal else None,'goal_started':goal_record['started'] if goal_record else None,'goal_elapsed_ms':goal_record['elapsed_ms'] if goal_record else None,'goal_running_since':goal_record['running_since'] if goal_record else None,'harness2':use_h2,'team':team,'team_manager':team_manager}
+    def release_run_memory(completed):
+        run=RUNS.get(run_id)
+        if not run or run.get('task') is not completed:return
+        # Chat text and image payloads are durable in SQLite. Do not keep a
+        # second copy of the whole conversation resident for every finished run.
+        run.pop('messages',None)
+        run['control'].compaction=None
+        message_holder['messages']=None
+        compact_task=run.get('compact_task')
+        if compact_task and compact_task.done():run.pop('compact_task',None)
+        events.finish()
+    task.add_done_callback(release_run_memory)
+    RUNS[run_id]={'kaggle':direct,'task':task,'events':events,'changed':changed,'chat_id':id,'control':control,'emit':emit,'messages':messages,'history_count':history_count,'goal':goal['text'] if goal else None,'persistent':bool(goal and goal.get('persistent')),'goal_obj':goal,'goal_started':goal_record['started'] if goal_record else None,'goal_elapsed_ms':goal_record['elapsed_ms'] if goal_record else None,'goal_running_since':goal_record['running_since'] if goal_record else None,'harness2':use_h2,'workspace':cfg['workspace'],'capsule_id':capsule_record['id'] if capsule_record else '', 'allow_build_output':bool(a.get('allow_build_output')),'private_permissions':permissions,'team':team,'team_manager':team_manager}
+    return {'run_id':run_id,'chat_id':id,'kaggle':direct,'history_count':history_count,'goal':goal['text'] if goal else None,'persistent':bool(goal and goal.get('persistent')),'goal_started':goal_record['started'] if goal_record else None,'goal_elapsed_ms':goal_record['elapsed_ms'] if goal_record else None,'goal_running_since':goal_record['running_since'] if goal_record else None,'harness2':use_h2,'team':team,'team_manager':team_manager}
 
 @app.get('/api/events/{id}')
 async def events(id:str,request:Request):
@@ -1001,14 +1271,33 @@ async def events(id:str,request:Request):
         except ValueError:index=0
         while True:
             run['changed'].clear()
-            while index<len(run['events']):
-                event=run['events'][index];index+=1
-                yield 'id: '+str(index-1)+'\ndata: '+json.dumps(event)+'\n\n'
+            nl=chr(10)
+            if index<run['events'].base:
+                yield 'data: '+json.dumps({'type':'events_truncated','message':'Some live token updates were skipped while reconnecting; the final result will still be checked.'})+nl+nl
+                index=run['events'].base
+            for sequence,event in run['events'].items_from(index):
+                index=sequence+1
+                yield 'id: '+str(sequence)+nl+'data: '+json.dumps(event)+nl+nl
                 if event['type']=='done':return
             try:await asyncio.wait_for(run['changed'].wait(),15)
-            except TimeoutError:yield ': heartbeat\n\n'
+            except TimeoutError:yield ': heartbeat'+nl+nl
     return StreamingResponse(stream(),media_type='text/event-stream',headers={'Cache-Control':'no-cache'})
 
+
+@app.post('/api/runs/{id}/private-permission/{permission_id}')
+async def resolve_private_permission(id: str, permission_id: str, request: Request):
+    run = RUNS.get(id) or {}
+    pending = run.get('private_permissions', {}).get(permission_id)
+    if not pending or pending[1].done():
+        raise HTTPException(409, 'This private solver request has already ended.')
+    action = (await request.json()).get('action')
+    if action not in ('allow_once', 'reject_once'):
+        raise HTTPException(400, 'Choose Allow once or Decline.')
+    choices, decision = pending
+    if decision.done():
+        raise HTTPException(409, 'This private solver request has already ended.')
+    decision.set_result(choices.get(action))
+    return {'ok': True}
 
 @app.post('/api/runs/{id}/goal/{action}')
 async def run_goal_action(id:str,action:str,request:Request):
@@ -1021,6 +1310,7 @@ async def run_goal_action(id:str,action:str,request:Request):
         if not text:raise HTTPException(400,'Goal text required')
         if run.get('goal_obj') is not None:run['goal_obj']['text']=text
         run['goal']=text
+        if run.get('persistent'):run['control'].signal()
         rec=goals_load().get(run['chat_id'])
         if rec:rec['text']=text;goals_save(run['chat_id'],rec)
         await run['emit']({'type':'goal_updated','content':text})
@@ -1058,6 +1348,7 @@ async def edit_saved_goal(chat_id:str,request:Request):
         if run.get('chat_id')!=chat_id or not run.get('goal') or run['task'].done():continue
         if run.get('goal_obj') is not None:run['goal_obj']['text']=text
         run['goal']=text
+        if run.get('persistent'):run['control'].signal()
         await run['emit']({'type':'goal_updated','content':text})
     return {'goal':rec['text']}
 
@@ -1083,7 +1374,7 @@ async def queue_list(id:str):return chat_queue.listing(id)
 
 @app.post('/api/chats/{id}/messages')
 async def chat_message(id:str,request:Request):
-    a=await request.json();mode=a.get('mode','queue')
+    a=await request.json();mode=a.get('mode','steer')
     if mode not in ('queue','steer'):raise HTTPException(400,'Mode must be queue or steer')
     chat_record=get_chat(id)
     if not chat_record:raise HTTPException(404,'Chat not found')
@@ -1102,17 +1393,19 @@ async def chat_message(id:str,request:Request):
     try:
         if not active and not pending and not chat_queue.listing(id)['paused']:
             result=await launch_run({'chat_id':id,'message':a['message'],'profile':a.get('profile'),
-                                     'allow_build_output':allow_build_output,'team':a.get('team')})
+                                     'allow_build_output':allow_build_output,'team':a.get('team'),'harness2':a.get('harness2')})
             record_instruction(request,id,result['run_id'])
             return result
-        item=chat_queue.enqueue(id,a['message'],a.get('profile'),'steer' if active and mode=='steer' else 'queue')
+        if mode=='steer' and not active:
+            raise HTTPException(409,'The active run ended. Review pending messages before sending again.')
+        item=chat_queue.enqueue(id,a['message'],a.get('profile'),mode)
     except ValueError as e:raise HTTPException(400,str(e))
     record_instruction(request,id,active[0] if active else '')
     if active:
         run_id,run=active
         if mode=='steer':run['control'].signal()
         await run['emit']({'type':'queue_state',**chat_queue.listing(id)})
-        return {'queued':True,'kind':mode,'id':item,'run_id':run_id,'chat_id':id}
+        return {'queued':mode=='queue','kind':mode,'id':item,'run_id':run_id,'chat_id':id}
     return {'queued':True,'kind':mode,'id':item,'chat_id':id}
 
 @app.post('/api/chats/{id}/queue')
@@ -1254,6 +1547,8 @@ async def terminal_stop():
 
 @app.get('/api/git')
 async def git():
+    from .windows_tools import ensure
+    await asyncio.to_thread(ensure,'git')
     rt=ToolRuntime(config(),None,None)
     status=await rt.process(['git','status','--short'],config()['workspace'],30)
     diff=await rt.process(['git','diff','--no-ext-diff','--stat'],config()['workspace'],30)
@@ -1261,20 +1556,54 @@ async def git():
     return {'status':status,'stat':diff,'diff':patch}
 
 async def _probe_profile(cfg, profile):
+    from . import private_solver
     cfg['_health_probe']=True
+    solver=private_solver.module()
+    if solver and solver.selected(cfg, profile):
+        reply = await solver.solve(cfg['workspace'], 'Reply with the single word ok. Use no tools.', permission='auto')
+        return {'ok': reply.strip().lower().rstrip('.') == 'ok'}
     await completion(cfg, profile, [{'role':'user','content':'Reply with the single word: ok'}])
     return {'ok':True}
 
 @app.get('/api/ping')
 async def ping(profile:str):
     try:
-        return await asyncio.wait_for(_probe_profile(config(), profile), timeout=45)
+        return await asyncio.wait_for(_probe_profile(config(),profile),timeout=45)
+    except Exception as e:
+        return {'ok':False,'error':str(e)[:300]}
+
+@app.post('/api/ping')
+async def test_selected_profile(profile:str):
+    try:
+        cfg=config()
+        from . import first_use
+        _,provider=profile_config(cfg,profile)
+        if first_use.is_local(provider):await first_use.ensure_ollama()
+        return await asyncio.wait_for(_probe_profile(cfg, profile), timeout=45)
     except Exception as e:
         return {'ok':False,'error':str(e)[:300]}
 
 PROFILE_HEALTH_TTL = 3600.0
-_profile_health = {'checked_at': 0.0, 'results': {}, 'sweep_total': 0, 'sweep_done': 0}
+_profile_health = {'checked_at': 0.0, 'results': {}, 'sweep_total': 0, 'sweep_done': 0, 'task': None}
 _profile_health_lock = asyncio.Lock()
+
+async def _profile_health_sweep(cfg, ids):
+    semaphore = asyncio.Semaphore(8)
+    async def probe(profile_id):
+        async with semaphore:
+            try:
+                result = await asyncio.wait_for(_probe_profile(cfg, profile_id), timeout=25)
+            except Exception as exc:
+                result = {'ok': False, 'error': str(exc)[:300]}
+        _profile_health['results'][profile_id] = result
+        _profile_health['sweep_done'] += 1
+        return result
+    try:
+        await asyncio.gather(*(probe(pid) for pid in ids))
+    except Exception as exc:
+        _profile_health['sweep_error'] = str(exc)[:300]
+    finally:
+        _profile_health['checked_at'] = time.time()
 
 @app.get('/api/profiles/health')
 async def profiles_health(force:bool=False):
@@ -1299,20 +1628,12 @@ async def profiles_health(force:bool=False):
         if _profile_health['sweep_total'] > _profile_health['sweep_done'] or not stale_or_forced():
             return snapshot(True)
         cfg = config()
-        semaphore = asyncio.Semaphore(8)
         ids = [p['id'] for p in cfg.get('profiles', []) if isinstance(p, dict) and p.get('id')]
-        _profile_health.update(sweep_total=len(ids), sweep_done=0)
-        async def probe(profile_id):
-            async with semaphore:
-                try:
-                    result = await asyncio.wait_for(_probe_profile(cfg, profile_id), timeout=25)
-                except Exception as exc:
-                    result = {'ok': False, 'error': str(exc)[:300]}
-            _profile_health['results'][profile_id] = result
-            _profile_health['sweep_done'] += 1
-            return result
-        await asyncio.gather(*(probe(pid) for pid in ids))
-        _profile_health['checked_at'] = time.time()
+        _profile_health.update(sweep_total=len(ids), sweep_done=0, sweep_error='')
+        if not ids:
+            _profile_health['checked_at'] = time.time()
+            return snapshot(False)
+        _profile_health['task'] = asyncio.create_task(_profile_health_sweep(cfg, ids))
         return snapshot(False)
 
 @app.get('/api/mcp/status')
@@ -1362,12 +1683,17 @@ async def transcribe(audio:UploadFile=File(...),profile:str=Form('')):
     async with httpx.AsyncClient(timeout=120) as c:
         r=await c.post(provider['base_url'].rstrip('/')+'/audio/transcriptions',headers={'Authorization':'Bearer '+provider.get('api_key','')},data={'model':speech.get('model','whisper-1')},files={'file':(audio.filename,await audio.read(),audio.content_type)})
         if r.is_error:raise HTTPException(400,f'Transcription API {r.status_code}: {r.text[:1000]}')
-        return r.json()
+        try:
+            data=r.json()
+        except ValueError:
+            return {'text':r.text[:60000]}
+        return data if isinstance(data,dict) else {'text':str(data)[:60000]}
 
 @app.post('/api/speech/start')
 async def speech_start():
-    for old in SPEECH.values():
+    for key,old in list(SPEECH.items()):
         if old.returncode is None:old.terminate()
+        SPEECH.pop(key,None)
     process=await asyncio.create_subprocess_exec('powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',str(ROOT/'mccode'/'speech.ps1'),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,**hidden_process_options())
     id=uuid.uuid4().hex;SPEECH[id]=process
     return {'id':id}
@@ -1409,12 +1735,17 @@ async def desktop_poll(request:Request):
     from . import desktop_state as state
     data=await request.json()
     state.STATE.update(data);state.STATE.update(connected=True,last_seen=time.time(),tor_window=data.get('tor_window'))
-    commands=list(state.COMMANDS);state.COMMANDS.clear();return {'commands':commands}
+    return {'commands':state.pending_commands()}
 
 @app.post('/api/desktop/result')
 async def desktop_result(request:Request):
     from . import desktop_state as state
-    a=await request.json();state.RESULTS[a['id']]=a;return {'ok':True}
+    a=await request.json();state.complete(a['id'],a);return {'ok':True}
+
+@app.post('/api/desktop/shutdown')
+async def desktop_shutdown():
+    from . import desktop_state as state
+    return state.request_shutdown()
 
 @app.get('/api/browser/status')
 async def browser_status():
@@ -1435,6 +1766,12 @@ async def browser_action(request:Request):
     try:return await browser.act(await request.json())
     except Exception as e:raise HTTPException(400,str(e))
     finally:await browser.close()
+
+@app.post('/api/tor/open')
+async def tor_open():
+    from .desktop_state import command
+    try:return await command('show_tor')
+    except Exception as e:raise HTTPException(400,str(e))
 
 @app.get('/api/vault')
 async def vault_list(kind:str|None=None,url:str|None=None):

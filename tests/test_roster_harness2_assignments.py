@@ -32,6 +32,7 @@ def _install_roster_db(monkeypatch, conn):
 
 def _base_cfg(workspace):
     return {
+        'h2_enabled': True,
         'workspace': str(workspace),
         'providers': [{'id': 'provider', 'base_url': 'https://example.test', 'api_key': ''}],
         'profiles': [
@@ -159,7 +160,8 @@ def test_named_harness2_assignment_runs_cycle_with_worker_identity_restrictions_
     assert 'adopted' not in dones[-1]['result'].lower()
 
 
-def test_named_assignment_without_harness2_remains_direct_and_does_not_start_a_cycle(monkeypatch, tmp_path):
+@pytest.mark.parametrize('disabled', [False, True])
+def test_named_assignment_without_harness2_remains_direct_and_does_not_start_a_cycle(monkeypatch, tmp_path, disabled):
     import mccode.harness2.engine as engine
 
     conn = _conn_with_roster()
@@ -176,7 +178,7 @@ def test_named_assignment_without_harness2_remains_direct_and_does_not_start_a_c
         if not any(m.get('role') == 'tool' for m in messages):
             return _message('', [_call('delegate-direct', 'subagent', {
                 'name': 'Researcher', 'task': 'inspect the assigned code',
-                'harness2': {'enabled': False}})])
+                'harness2': {'enabled': disabled}})])
         return _message('manager finished')
 
     monkeypatch.setattr(engine, 'run_task', forbidden_run_task)
@@ -186,7 +188,7 @@ def test_named_assignment_without_harness2_remains_direct_and_does_not_start_a_c
     async def emit(event):
         events.append(event)
 
-    result = asyncio.run(run_agent(_base_cfg(tmp_path), [{'role': 'user', 'content': 'coordinate'}], emit,
+    result = asyncio.run(run_agent(_base_cfg(tmp_path) | {'h2_enabled': not disabled}, [{'role': 'user', 'content': 'coordinate'}], emit,
                                    profile='manager-model', team=True))
 
     assert result == 'manager finished'

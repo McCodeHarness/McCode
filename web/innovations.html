@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>McCode² Tools</title>
+  <link rel="icon" href="/static/mccode.ico">
+  <link rel="stylesheet" href="/static/innovations.css">
+<script src="/static/color-sampler.js"></script></head>
+<body>
+<header class="hero">
+  <div>
+    <p class="kicker">MCCODE² TOOLS</p>
+    <h1>Tools for proof, creation and release</h1>
+    <p class="lede">These tools run on this computer and use the selected project. Anything that can spend model credits asks before it starts.</p>
+  </div>
+  <div class="hero-actions">
+    <span id="workspaceBadge" class="workspace-badge">Workspace…</span>
+    <button id="refreshAll" type="button">Refresh</button>
+  </div>
+</header>
+
+<nav class="tabs" aria-label="Tool areas">
+  <button data-tab="registry">Feature map</button>
+  <button class="active" data-tab="capsules">Proof capsules</button>
+  <button data-tab="studio">Video and launch studio</button>
+  <button data-tab="localization">Translation and localization</button>
+  <button data-tab="agentos">Agent instructions</button>
+  <button data-tab="egm">Planning and reverse engineering</button>
+  <button data-tab="color">Color and design</button>
+  <button data-tab="time">Project history</button>
+  <button data-tab="cognition">Intent and collaboration</button>
+  <button data-tab="evolution">Harness improvement gym</button>
+  <button data-tab="release">Health and release operations</button>
+</nav>
+
+<main>
+<section id="tab-registry" class="tab-panel">
+  <article class="card">
+    <h2>Feature map</h2>
+    <p>Use this map to find which McCode tool handles a job. Descriptions explain what the tool does and whether an action may use a model.</p>
+    <div class="button-row"><button id="registryRefresh" class="primary">Load feature map</button></div>
+    <div id="registryStats"></div>
+    <div id="methodFamilies" class="board" aria-live="polite"></div>
+    <h3>Agent runtime methods</h3>
+    <p>Runtime methods are organized by the operational surface they support. Choose a family and exact method, supply the JSON fields documented in its progressive-disclosure manual, then inspect the structured evidence.</p>
+    <div class="form-grid compact">
+      <label>Method family<select id="methodFamily"><option value="context">Context and code intelligence</option><option value="execution">Execution safety</option><option value="observability">Tracing and recovery</option><option value="orchestration">Planning and coordination</option><option value="verification">Evaluation and verification</option></select></label>
+      <label>Method action<select id="methodAction"></select></label>
+    </div>
+    <label>Method arguments JSON<textarea id="methodArgs" rows="4">{}</textarea></label>
+    <div class="button-row"><button id="methodRunBtn" class="primary">Run method</button><button id="methodRefreshBtn">Reload method catalog</button></div>
+    <pre id="methodOutput" class="output tall">Method evidence appears here.</pre>
+    <div id="registryList" class="list" style="max-height:68vh"></div>
+  </article>
+</section>
+
+<section id="tab-capsules" class="tab-panel active">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Run evidence ledger</h2>
+      <p>Runs started with <b>Proof</b> in the composer automatically capture pre-edit files, tool checks, usage and file changes into a hash-chained capsule. Manual capsules are useful for external verification work.</p>
+      <label>Manual capsule task<input id="capsuleTask" value="Manual evidence capsule"></label>
+      <div class="button-row">
+        <button id="capsuleStart" class="primary">Start manual capsule</button>
+        <button id="capsuleRefresh">Refresh capsules</button>
+      </div>
+      <div id="capsuleList" class="list"></div>
+    </article>
+    <article class="card">
+      <h2>Capsule inspector</h2>
+      <div class="button-row wrap">
+        <button id="capsuleVerify">Verify hash chain</button><button id="capsuleReport">Proof report</button><button id="capsuleVisualReport">Visual proof report</button>
+        <button id="capsuleFinish" class="primary">Finish capsule</button>
+        <button id="capsuleExport">Export .mcapsule</button>
+        <button id="capsuleRollback" class="danger">Rollback dry run</button>
+      </div>
+      <label>Attach visual proof<input id="capsuleVisualFile" type="file" accept="image/*"></label><button id="capsuleVisualBtn">Attach screenshot evidence</button>
+      <div class="form-grid compact">
+        <label class="span2">Ledger note<input id="capsuleNote" placeholder="Manual observation or decision evidence"></label>
+        <label>Check command<input id="capsuleCheckCmd" placeholder="python -m pytest -q"></label>
+        <label>Observed exit<input id="capsuleCheckExit" type="number" value="0"></label>
+      </div>
+      <div class="button-row wrap"><button id="capsuleNoteBtn">Append note</button><button id="capsuleCheckBtn">Record observed check</button></div>
+      <iframe id="capsuleArtifact" title="Reality capsule visual proof report" sandbox="allow-scripts" style="display:none;width:100%;height:420px;border:1px solid #334155;border-radius:12px;background:#0f172a"></iframe><pre id="capsuleDetail" class="output tall">Choose a capsule.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-studio" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>UGC / launch video project</h2>
+      <div class="form-grid">
+        <label class="span2">Brief<textarea id="studioBrief" rows="4">A cinematic launch promo for this project, focused on the problem it solves and one concrete proof moment.</textarea></label>
+        <label>Product / project name<input id="studioProduct" placeholder="Auto-detect from workspace"></label>
+        <label>Audience<input id="studioAudience" placeholder="busy builders"></label>
+        <label>Kind<select id="studioKind"><option value="promo">Promo</option><option value="ugc">UGC ad</option><option value="whiteboard">Hand-drawn explainer</option></select></label>
+        <label>Aspect<select id="studioAspect"><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+        <label>Duration seconds<input id="studioDuration" type="number" value="12" min="4" max="90"></label>
+        <label>Style<input id="studioStyle" value="cinematic bold"></label>
+      </div>
+      <div class="button-row">
+        <button id="studioCreate" class="primary">Create project</button>
+        <button id="studioBrandKit">Inspect mined brand kit</button>
+        <button id="studioRefresh">Refresh</button>
+      </div>
+      <div id="studioProjects" class="list"></div>
+    </article>
+    <article class="card">
+      <h2>Local render queue</h2>
+      <p>Rendering uses local Pillow motion graphics and VoiceStudio/native voice when available. Pause, resume and cancel affect the durable job record.</p>
+      <div class="form-grid">
+        <label>Render aspects<select id="studioRenderAspects" multiple size="3"><option selected>9:16</option><option>16:9</option><option>1:1</option></select></label>
+        <label class="inline" style="align-self:end"><input id="studioVoice" type="checkbox"> VoiceStudio narration when available</label>
+        <label>Scene keyframes<select id="studioVisualBackend"><option value="auto">Auto · free local only</option><option value="automatic1111">Automatic1111 local</option><option value="openai-images">Configured image API · credits</option></select></label>
+        <label>Image profile (optional)<input id="studioImageProfile" placeholder="default profile"></label>
+      </div>
+      <div class="button-row wrap">
+        <button id="studioVisualize">Generate scene keyframes</button>
+        <button id="studioRender" class="primary">Render selected</button>
+        <button id="studioPause">Pause</button><button id="studioResume">Resume</button><button id="studioCancel" class="danger">Cancel</button>
+      </div>
+      <div id="studioJobs" class="list"></div>
+      <pre id="studioOutput" class="output">Studio results appear here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-localization" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Hardcoded string scanner</h2>
+      <label>Languages<input id="locLanguages" value="es,fr,de,ja"></label>
+      <div class="button-row wrap">
+        <button id="locScan" class="primary">Scan workspace</button>
+        <button id="locTranslate">Pseudo-localize + catalogs</button>
+        <button id="locTranslateModel">Model translate · API use</button><button id="locApply" class="danger">Apply extraction rewrite</button>
+      </div>
+      <pre id="locScanOut" class="output tall">Scan results appear here.</pre>
+    </article>
+    <article class="card">
+      <h2>Internationalization operations</h2>
+      <div class="button-row wrap">
+        <button id="locDrift">Drift report</button>
+        <button id="locRtl">RTL layout report</button>
+        <button id="locStore">Store listings</button>
+      </div>
+      <pre id="locOpsOut" class="output tall">Reports and generated artifacts appear here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-agentos" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Workspace-aware AGENTS.md builder</h2>
+      <label>Personas<input id="agentPersonas" value="maintainer,reviewer,localizer"></label>
+      <div class="button-row wrap">
+        <button id="agentAnalyze">Analyze workspace</button>
+        <button id="agentPreview" class="primary">Preview system</button>
+        <button id="agentWrite">Write .mccode/agent-docs</button>
+        <button id="agentAudit">Freshness audit</button>
+        <button id="agentTelemetry">Usage telemetry</button>
+      </div>
+      <pre id="agentOut" class="output tall">Builder output appears here.</pre>
+    </article>
+    <article class="card">
+      <h2>Lint, evals and cross-harness compile</h2>
+      <textarea id="agentText" rows="9" placeholder="Paste AGENTS.md content here, or preview the generated system first."></textarea>
+      <div class="button-row wrap">
+        <button id="agentLint">Lint markdown</button>
+        <button id="agentEvals">Generate behavioral evals</button>
+        <button id="agentCompile">Compile cross-harness</button>
+      </div>
+      <pre id="agentLintOut" class="output tall">Diagnostics appear here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-egm" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Engineering-grade management</h2>
+      <label>Product or feature idea<textarea id="egmIdea" rows="4">A disruptive free local-first creation studio for vibe-coded project promotion.</textarea></label>
+      <div class="button-row wrap">
+        <button id="egmBrainstorm" class="primary">Start brainstorm</button>
+        <button id="egmDraft">Draft spec</button>
+        <button id="egmReview">Review spec · optional API use</button>
+        <button id="egmHandoff">Implementation handoff</button>
+        <button id="egmRefresh">Refresh</button>
+      </div>
+      <div id="egmProjects" class="list"></div>
+      <pre id="egmOut" class="output">EGM output appears here.</pre>
+    </article>
+    <article class="card">
+      <h2>Reverse-engineering assistant (REA)</h2>
+      <p>REA is an evidence-receipt and clean-room reimplementation planner layered on McCode’s existing local decompiler integration.</p>
+      <label>Investigation question<input id="reaQuestion" value="How does the target implement offline project packaging?"></label>
+      <label>Target path or package<input id="reaTarget" placeholder="Optional local target path/package"></label>
+      <div class="button-row wrap"><button id="reaStatus">Tool status</button><button id="reaPlan" class="primary">Investigation plan + receipts</button><button id="reaRefresh">Refresh investigations</button><button id="reaFiles">List binaries</button><button id="reaAnalyze" class="danger">Analyze selected binary</button><button id="reaJobStatus">Analysis status</button></div><label>Analysis job id<input id="reaJobId" placeholder="Created after analysis starts"></label>
+      <div id="reaInvestigations" class="list"></div><label>Add evidence receipt<input id="reaReceipt" placeholder="Observed behavior, source and limitation"></label><div class="button-row wrap"><button id="reaAddReceipt">Attach receipt</button><button id="reaBrief">Regenerate clean-room brief</button></div>
+      <pre id="reaOut" class="output tall">REA evidence plan appears here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-color" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Eyedropper and color converter</h2>
+      <label>Color<input id="colorInput" type="color" value="#8b5cf6"><input id="colorText" value="#8b5cf6"></label>
+      <div class="button-row wrap">
+        <button id="eyeDropper" class="primary">Browser eyedropper</button>
+        <button id="colorConvert">Convert</button>
+        <button id="colorScale">Scale + gradient</button>
+        <button id="colorHistoryBtn">History</button>
+      </div>
+      <p class="muted">Browser eyedropper samples pixels where the browser supports the EyeDropper API. The desktop fallback reads the real Windows cursor position after a countdown, so you can hover any window.</p>
+      <div class="button-row wrap"><button id="cursorDropper" class="primary">Pick under mouse in 3 seconds</button><button id="magnifierBtn">Magnify cursor pixel</button></div>
+      <label>Manual desktop pixel x/y<input id="pixelX" type="number" value="100"><input id="pixelY" type="number" value="100"></label>
+      <div class="button-row wrap"><button id="desktopPixel">Grab manual pixel</button></div>
+      <img id="magnifierPreview" alt="Desktop color magnifier" style="display:none;max-width:280px;width:100%;image-rendering:pixelated;border:1px solid #334155;border-radius:10px">
+      <pre id="colorOut" class="output tall">Color details appear here.</pre>
+    </article>
+    <article class="card">
+      <h2>Palette, tokens and drift</h2>
+      <label>Palette image<input id="paletteFile" type="file" accept="image/*"></label>
+      <div class="button-row wrap"><button id="paletteExtract">Extract palette</button><button id="colorTokens">Export CSS tokens</button><button id="themeSimulate">Simulate theme</button><button id="colorDrift">Scan design drift</button></div>
+      <label>Contrast pair<input id="contrastA" value="#ffffff"><input id="contrastB" value="#8b5cf6"></label>
+      <button id="contrastBtn">WCAG contrast</button>
+      <pre id="colorOpsOut" class="output tall">Palette and token output appears here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-time" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Semantic time travel</h2>
+      <div class="button-row wrap"><button id="timeTimeline" class="primary">Timeline</button><button id="timeHeatmap">Provenance heatmap</button><button id="timeRisk">Risk radar</button><button id="timeGraph">Architecture graph</button></div>
+      <label>Autopsy question<input id="autopsyQuestion" value="when did app.py change?"></label>
+      <button id="timeAutopsy">Explain change</button>
+      <label>Bisect command<input id="bisectCommand" placeholder="python -m pytest -q"></label>
+      <button id="timeBisect">Bisect checkpoints</button>
+      <iframe id="timeArtifact" title="Time travel visual artifact" sandbox="allow-scripts" style="display:none;width:100%;height:390px;border:1px solid #334155;border-radius:12px;background:#0f172a"></iframe>
+      <pre id="timeOut" class="output tall">Time travel output appears here.</pre>
+    </article>
+    <article class="card">
+      <h2>Code intelligence</h2>
+      <div class="button-row wrap"><button id="deadCode">Dead code</button><button id="depsScan">Dependencies</button><button id="testGaps">Test gaps</button></div>
+      <label>Retrieval query<input id="contextQuery" value="run_agent tool dispatch"></label>
+      <div class="button-row wrap"><button id="repoMapBtn">Repository map</button><button id="hybridRetrieveBtn" class="primary">Hybrid retrieval</button><button id="indexFreshnessBtn">Index freshness</button></div>
+      <label>Refactor symbol<input id="impactSymbol" value="run_agent"></label>
+      <div class="button-row wrap"><button id="impactBtn">Blast radius</button><button id="symbolDefsBtn">Definitions</button><button id="symbolRefsBtn">References</button></div>
+      <pre id="intelOut" class="output tall">Code intelligence output appears here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-cognition" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Intent crystallizer + assumptions</h2>
+      <label>Prompt<textarea id="crystalPrompt" rows="4">Build a free local-first promo studio with concrete verification.</textarea></label>
+      <button id="crystalBtn" class="primary">Crystallize intent</button>
+      <label>New assumption<input id="assumptionText" placeholder="What are we taking for granted?"></label>
+      <div class="button-row"><button id="assumptionAdd">Add assumption</button><button id="assumptionRefresh">Refresh ledger</button></div>
+      <label>Sketch/image task capture<input id="sketchFile" type="file" accept="image/*"></label>
+      <div class="button-row wrap"><button id="sketchCapture">Capture sketch task</button><button id="sketchVision">Vision analyze captured sketch · API use</button></div>
+      <label>Voice note for transcription<input id="voiceFile" type="file" accept="audio/*"></label>
+      <div class="button-row wrap"><button id="voiceLocalTranscribe">Transcribe locally · free</button><button id="voiceTranscribe">Transcribe voice · API use</button><button id="voiceCapture">Capture transcript task</button></div>
+      <pre id="cognitionOut" class="output tall">Crystallized contracts and assumptions appear here.</pre>
+    </article>
+    <article class="card">
+      <h2>Taste, arena, boundaries and offline queue</h2>
+      <label>Taste principle<input id="tasteText" placeholder="Prefer compact interfaces with visible evidence"></label>
+      <div class="button-row wrap"><button id="tasteAdd">Learn taste</button><button id="delegationBtn">Delegation board</button></div>
+      <label>Plan before<textarea id="planOld" rows="3">1. Inspect
+2. Implement</textarea></label>
+      <label>Plan after<textarea id="planNew" rows="3">1. Inspect
+2. Test first
+3. Implement
+4. Verify</textarea></label>
+      <div class="button-row wrap"><button id="planDiffBtn">Record plan diff</button><button id="planApprove">Approve</button><button id="planReject" class="danger">Reject</button><button id="planListBtn">Approvals</button></div>
+      <label>Arena profiles (comma separated)<input id="arenaProfiles" placeholder="profile-a,profile-b"></label>
+      <button id="arenaBtn">Run model arena · API use</button>
+      <label>Offline prompt<input id="offlinePrompt" placeholder="Prompt to activate when a provider is available"></label>
+      <label class="inline"><input id="offlineAuto" type="checkbox"> Auto-start this prompt when a provider recovers · may use API credits</label>
+      <div class="button-row wrap"><button id="offlineAdd">Queue offline</button><button id="offlineRefresh">Refresh queue</button><button id="offlineActivate">Activate due prompts · starts runs</button></div>
+      <label>Autopilot boundaries JSON<textarea id="boundariesText" rows="5"></textarea></label>
+      <div class="button-row wrap"><button id="boundariesLoad">Load</button><button id="boundariesSave" class="danger">Save enforceable boundaries</button></div>
+      <label>Delegation goal<input id="orchGoal" value="Inspect the project, implement the assigned change, and verify it"></label>
+      <div class="button-row wrap"><button id="orchPlanBtn">Delegator plan</button><button id="orchWavesBtn">Parallel waves</button><button id="orchLedgerBtn">Progress ledger</button><button id="orchReflectionsBtn">Relevant reflections</button></div>
+      <div id="delegationBoard" class="board" aria-live="polite"></div>
+      <pre id="cognitionOps" class="output tall">Cognition operations appear here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-evolution" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Harness improvement gym</h2>
+      <p>Genomes are inspectable Harness² overlays. Static evaluation is free. Real trials execute benchmarks in isolated temporary workspaces and consume model API usage only when you press the explicitly marked button.</p>
+      <label>Mutation operator<select id="mutationComponent"><option value="tool_guidance.md">tool_guidance.md</option><option value="guardrails.md">guardrails.md</option><option value="system_prompt.md">system_prompt.md</option><option value="memory.md">memory.md</option></select><select id="mutationOperator"><option>add-verification</option><option>add-boundary</option><option>tighten</option><option>split</option><option>exemplify</option><option>dedupe</option><option>budget</option></select></label>
+      <div class="button-row wrap">
+        <button id="evoBase" class="primary">Create base genome</button>
+        <button id="evoMutate">Mutate current</button>
+        <button id="evoStatic">Static evaluate · free</button>
+        <button id="evoTrials" class="danger">Run real trials · API use</button>
+      </div>
+      <pre id="evoOut" class="output tall">Genome and benchmark evidence appears here.</pre>
+    </article>
+    <article class="card">
+      <h2>Lineage and promotion</h2>
+      <div class="button-row wrap"><button id="evoLineage">Lineage</button><button id="evoLandscape">Fitness landscape</button><button id="evoTransfer">Transfer report</button><button id="evoPromoCheck">Regression check</button><button id="evoSchedule">Schedule experiment</button><button id="evoPromote" class="danger">Promote current genome</button><button id="evoRollback">Rollback promotion</button></div>
+      <div class="button-row wrap"><button id="evalSuitesBtn">Evaluation suites</button><button id="passkBtn">pass^k analysis</button><button id="varianceBtn">Variance report</button><button id="ciGateBtn">Release gate</button></div>
+      <div id="benchmarkList" class="list"></div>
+      <iframe id="evoArtifact" title="Harness evolution visual artifact" sandbox="allow-scripts" style="display:none;width:100%;height:390px;border:1px solid #334155;border-radius:12px;background:#0f172a"></iframe>
+      <pre id="evoLineageOut" class="output tall">Lineage output appears here.</pre>
+    </article>
+  </div>
+</section>
+
+<section id="tab-release" class="tab-panel">
+  <div class="panel-grid two">
+    <article class="card">
+      <h2>Observability and recovery</h2>
+      <div class="button-row wrap"><button id="usageBtn" class="primary">Usage meter</button><button id="resilienceBtn">Resilience center</button><button id="healthBtn">Workspace health</button><button id="memoryCardsBtn">Memory cards</button><input id="memoryText" placeholder="Durable project fact"><button id="memoryAdd">Add card</button></div>
+      <label>Context heatmap chat id<input id="contextChatId" placeholder="Optional chat id"></label>
+      <button id="contextBtn">Context heatmap</button>
+      <div class="button-row wrap"><button id="opsDashboardBtn" class="primary">Runtime operations</button><button id="auditVerifyBtn">Verify audit chain</button><button id="jobsBtn">Tracked jobs</button><button id="approvalsBtn">Approvals</button><button id="checkpointsBtn">Checkpoints</button></div>
+      <iframe id="releaseArtifact" title="Release operations visual artifact" sandbox="allow-scripts" style="display:none;width:100%;height:360px;border:1px solid #334155;border-radius:12px;background:#0f172a"></iframe><pre id="releaseOut" class="output tall">Operational output appears here.</pre>
+    </article>
+    <article class="card">
+      <h2>Runbook, package and skill factory</h2>
+      <div class="button-row wrap"><button id="runbookBtn">Generate runbook</button><button id="packageBtn" class="primary">Package release</button></div>
+      <label>Skill name<input id="skillName" value="release-evidence-review"></label>
+      <label>Workflow<textarea id="skillWorkflow" rows="5">Inspect the release checklist, verify tests/build evidence, scan artifacts for unintended local paths, then produce a concise go/no-go report.</textarea></label>
+      <button id="skillGenerate">Generate reusable skill</button>
+      <label>Bookmark text<input id="bookmarkText" placeholder="Decision, artifact or correction to remember"></label>
+      <div class="button-row"><button id="bookmarkAdd">Add bookmark</button><button id="bookmarkSearch">Search bookmarks</button></div>
+      <pre id="releaseOps" class="output tall">Runbook, package, skill, and bookmark output appears here.</pre>
+    </article>
+  </div>
+</section>
+</main>
+
+<div id="hubToast" role="alert" aria-live="assertive"></div>
+<script src="/static/innovations.js"></script>
+<link rel="stylesheet" href="/static/hub-tidy.css"><script src="/static/hub-tidy.js"></script></body>
+</html>

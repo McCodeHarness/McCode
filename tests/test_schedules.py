@@ -14,7 +14,7 @@ def test_cron_timezone_and_pause_persist(tmp_path,monkeypatch):
     schedules.remove(job['id']);assert schedules.listing()==[]
 
 def test_scheduled_task_creates_chat_and_records_completion(tmp_path,monkeypatch):
-    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path))
+    monkeypatch.setattr(store,'DATA',tmp_path);store.save_config(configured(tmp_path)|{'h2_enabled':True})
     async def fake(cfg,task_text,emit,*,profile=None,history=None,control=None,goal=None):
         return 'Scheduled task complete'
     monkeypatch.setattr(server,'run_task',fake)

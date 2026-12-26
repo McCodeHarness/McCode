@@ -2,11 +2,12 @@
 import asyncio
 import json
 import httpx
-from mccode import agent, store
+from mccode import agent, private_solver, store
 
 
 def test_claude_profiles(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DATA", tmp_path)
+    monkeypatch.setattr(private_solver, "module", lambda: None)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "fixture-only")
     cfg = store.config()
     assert len(cfg["profiles"]) == 64

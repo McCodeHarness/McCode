@@ -48,7 +48,7 @@ def test_terminal_reports_files_written_but_not_files_only_read(tmp_path):
         t=Terminal()
         try:
             result=await t.execute({'command':"Set-Content -LiteralPath 'session-edit.txt' -Value 'edited'",'cwd':str(tmp_path),'timeout':10})
-            assert str(tmp_path/'session-edit.txt') in result['modified_files']
+            assert os.path.normcase(str(tmp_path/'session-edit.txt')) in map(os.path.normcase,result['modified_files'])
             read=await t.execute({'command':"Get-Content -LiteralPath 'session-edit.txt'",'cwd':str(tmp_path),'timeout':10})
             assert read['modified_files']==[]
         finally:await t.kill()
@@ -62,6 +62,6 @@ def test_python_tool_reports_actual_written_files(tmp_path):
         async def emit(event):events.append(event)
         rt=ToolRuntime(DEFAULT|{'workspace':str(tmp_path)},emit,None)
         result=await rt.run('python',{'code':"from pathlib import Path;Path('python-edit.txt').write_text('edited')",'timeout':10})
-        assert str(tmp_path/'python-edit.txt') in result['modified_files']
+        assert os.path.normcase(str(tmp_path/'python-edit.txt')) in map(os.path.normcase,result['modified_files'])
         assert events[-1]['type']=='files_changed'
     asyncio.run(work())

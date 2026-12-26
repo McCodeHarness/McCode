@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>McCode² Presenter</title>
+<link rel="stylesheet" href="presenter.css">
+</head>
+<body>
+<main class="shell">
+<header class="topbar">
+  <div class="brand"><div class="mark">MC²</div><div><span class="eyebrow">Local UGC finishing</span><h1>Presenter polish</h1><p>Trim talking footage, keep lip sync, normalize voice, insert product and brand stills, then export a vertical master.</p></div></div>
+  <div class="actions"><span id="systemState" class="pill">Checking local FFmpeg…</span><button id="back" class="ghost" type="button">Back</button></div>
+</header>
+<section class="workspace">
+  <section class="panel stage">
+    <div class="panelhead"><div><span class="eyebrow">Program monitor</span><h2>1080 × 1920 · 24 fps</h2></div><span id="clock" class="timecode">00:00.0</span></div>
+    <div class="monitor"><video id="preview" controls playsinline></video><div id="empty" class="empty"><strong>No presenter footage</strong><span>Upload a vertical or landscape clip of yourself. Processing stays on this machine.</span></div></div>
+    <div class="monitor-meta"><span id="mediaInfo">No footage loaded</span><span id="totalTime">0.0 s / 60 s</span></div>
+  </section>
+  <aside class="panel controls">
+    <section>
+      <div class="panelhead compact"><div><span class="eyebrow">Step 1</span><h2>Consent & media</h2></div></div>
+      <label class="fileline">Presenter footage with audio<input id="presenterFile" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-msvideo"></label>
+      <p id="presenterState" class="notice">MP4, MOV, WebM or AVI · up to 500 MB</p>
+      <label class="check"><input id="consent" type="checkbox"><span>I confirm this is footage of me, or I have documented permission from every identifiable person, and I consent to local processing and export.</span></label>
+    </section>
+    <section>
+      <div class="panelhead compact"><div><span class="eyebrow">Step 2</span><h2>Trim & motion</h2></div></div>
+      <div class="two"><label>Trim start · seconds<input id="start" type="number" min="0" max="240" step="0.1" value="0"></label><label>Trim end · seconds<input id="end" type="number" min="0.5" max="300" step="0.1" value="30"></label></div>
+      <label class="check"><input id="push" type="checkbox" checked><span>Add a gentle, smooth 4.5% push-in</span></label>
+    </section>
+    <section>
+      <div class="panelhead compact"><div><span class="eyebrow">Step 3</span><h2>Product & brand stills</h2></div></div>
+      <label class="fileline">Product cutaway still<input id="cutawayFile" type="file" accept="image/png,image/jpeg"></label><p id="cutawayState" class="notice">PNG or JPEG · shown full-frame while voice continues</p>
+      <div class="two"><label>Cutaway at · seconds<input id="cutawayStart" type="number" min="0" step="0.1" value="8"></label><label>Cutaway length<input id="cutawaySeconds" type="number" min="0.4" step="0.1" value="3"></label></div>
+      <label class="fileline">Branded endcard still<input id="endcardFile" type="file" accept="image/png,image/jpeg"></label><p id="endcardState" class="notice">PNG or JPEG · appended after the trim</p>
+      <label>Endcard duration · seconds<input id="endcard" type="number" min="1" max="10" step="0.5" value="3"></label>
+    </section>
+    <section>
+      <div class="panelhead compact"><div><span class="eyebrow">Step 4</span><h2>Subtitle cues</h2></div></div>
+      <textarea id="cues" rows="5" spellcheck="true" placeholder="0.0 | 2.4 | Your first subtitle cue&#10;2.5 | 5.0 | One cue per line"></textarea>
+      <p class="microcopy">Format: start | end | text. Times are seconds on the exported timeline. Cues may not overlap.</p>
+      <p id="hint" class="notice">Upload all three assets and confirm consent.</p>
+      <button id="renderBtn" class="gold" type="button" disabled>Export polished portrait video</button>
+    </section>
+  </aside>
+</section>
+<section id="runPanel" class="panel run" hidden>
+  <div class="panelhead"><div><span class="eyebrow">Local render</span><h2>Export status</h2></div><span id="jobState" class="pill">queued</span></div>
+  <div class="progress"><i id="bar"></i></div><p id="jobDetail" class="notice">Waiting</p>
+  <div class="actions"><button id="cancelBtn" class="danger" type="button">Cancel render</button><button id="downloadBtn" class="gold" type="button" disabled>Download MP4</button></div>
+</section>
+</main>
+<script src="presenter.js"></script>
+</body>
+</html>

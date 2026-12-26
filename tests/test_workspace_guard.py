@@ -118,3 +118,16 @@ def test_project_picker_rebinds_existing_chat_and_its_next_run(tmp_path,monkeypa
         assert workspaces==[result['workspace']]
     asyncio.run(check())
 
+
+
+def test_scratch_workspace_uses_machine_independent_service_path(tmp_path,monkeypatch):
+    scratch=tmp_path/'scratch project'
+    data=tmp_path/'settings'
+    data.mkdir()
+    monkeypatch.setattr(store,'DATA',data)
+    monkeypatch.setenv('MCCODE_SCRATCH_WORKSPACE',str(scratch))
+    store.save_config(store.DEFAULT|{'workspace':str(tmp_path),'h2_enabled':False})
+    result=asyncio.run(server.select_scratch_workspace())
+    assert result['workspace']==str(scratch.resolve())
+    assert scratch.is_dir()
+    assert store.config()['workspace']==result['workspace']

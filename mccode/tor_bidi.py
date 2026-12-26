@@ -14,7 +14,7 @@ def record_endpoint(process, stream):
     import re
     try:
         for line in iter(stream.readline, b''):
-            match = re.search(rb'WebDriver BiDi listening on ws://localhost:(\d+)', line)
+            match = re.search(rb'WebDriver BiDi listening on ws://(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)', line)
             if not match:
                 continue
             port = int(match.group(1))

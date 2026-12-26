@@ -19,7 +19,7 @@ def defaults():
             'end_date':str(date.today()),'date_policy':'upload_only','seeds':[],
             'repeat_seconds':300,'concurrency':2,'max_pages_per_cycle':200,
             'search_provider':'bing','spreadsheet_url':'','worksheet':'Crawler results','credentials_path':'',
-            'google_account':'user@example.invalid','oauth_client_path':'data/google-client.json'}
+            'google_account':'','oauth_client_path':''}
 
 def blank_settings():
     config=defaults()

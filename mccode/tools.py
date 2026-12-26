@@ -3,6 +3,7 @@ from pathlib import Path
 import httpx
 from .store import ROOT, config, memory
 from .skill_runtime import SkillCatalog,DesktopOwnership
+from .harness_upgrades import family_actions
 
 # Each browser serializes individual commands, never entire chat turns.
 _CHROMIUM_ACTION = asyncio.Lock()
@@ -14,18 +15,36 @@ def hidden_process_options():
     """Keep tool consoles inside McCode's captured output, including frozen builds."""
     return {'creationflags':subprocess.CREATE_NO_WINDOW} if os.name=='nt' else {}
 
-def python_executable():
+_PYTHON_CANDIDATES={}
+
+def python_executable(required_modules=()):
     """A frozen GUI executable is not a Python script interpreter."""
     if not getattr(sys,'frozen',False):return sys.executable
+    required_modules=tuple(required_modules)
     explicit=os.environ.get('MCCODE_PYTHON')
     candidates=[Path(explicit)] if explicit else []
-    candidates.append(ROOT/'.venv'/'Scripts'/'python.exe')
-    for candidate in candidates:
-        if candidate.is_file():return str(candidate)
+    local=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'AppData'/'Local')))/'McCode'/'venv'/'Scripts'/'python.exe'
+    candidates.extend((local,ROOT/'.venv'/'Scripts'/'python.exe',local.parents[2]/'worker-python'/'Scripts'/'python.exe'))
     import shutil
     found=shutil.which('python.exe')
-    if found and Path(found).resolve()!=Path(sys.executable).resolve():return found
-    raise RuntimeError('Python runtime not found. Set MCCODE_PYTHON or restore the McCode .venv runtime.')
+    if found and Path(found).resolve()!=Path(sys.executable).resolve():candidates.append(Path(found))
+    probe='import sys'+''.join(';import '+str(module) for module in required_modules)
+    for candidate in candidates:
+        try:key=(str(candidate.resolve()),required_modules)
+        except OSError:key=(str(candidate),required_modules)
+        if key in _PYTHON_CANDIDATES:return key[0]
+        if not candidate.is_file():continue
+        try:
+            check=subprocess.run([str(candidate),'-c',probe],stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10,
+                                 **hidden_process_options())
+            if check.returncode==0:
+                _PYTHON_CANDIDATES[key]=True
+                return key[0]
+        except (OSError,subprocess.SubprocessError):
+            continue
+    from .runtime_setup import python_tool
+    return python_tool(required_modules,ROOT)
 
 def spec(name, description, properties, required=()):
     return {'type':'function','function':{'name':name,'description':description,'parameters':{'type':'object','properties':properties,'required':list(required)}}}
@@ -40,7 +59,7 @@ PANELS = ('bots','browser','tor_browser','pgp','crawler','decompile','cybersecur
 TOOLS = [
     spec('open_panel','Show one McCode desktop feature. Opens its interface without reading or changing its contents.',
          {'panel':{'type':'string','enum':list(PANELS)}},['panel']),
-    spec('bot_computer','Use McCode’s dedicated persistent Linux computer when asked. Check status, start the computer, or run a Linux shell command in its guest workspace.', {'action':S('status, start, or command'),'command':S('Linux command for the dedicated computer'),'timeout':N}, ['action']),
+    spec('bot_computer','Work on the bots’ own persistent Alpine Linux computer. Use install with packages to provision missing tools in the guest, then command to run them. Never use the Windows host as a fallback.', {'action':S('status, start, install, or command'),'packages':{'type':'array','items':{'type':'string'},'description':'Alpine package names. install starts the guest automatically and verifies packages.'},'command':S('Linux command for the dedicated computer'),'timeout':N}, ['action']),
     spec('terminal','Run commands inside McCode with captured output and no external console. Defaults to PowerShell; shell=cmd selects CMD. Use background=true for development servers. Timeout is seconds; use 120 or more for builds/tests.', {'command':S('Shell command'), 'cwd':S('Working directory'), 'shell':{'type':'string','enum':['powershell','cmd']},'timeout':SECONDS,'background':BACKGROUND}, ['command']),
     spec('python','Create and execute a Python program. Use print() to return computed results. Use background=true for servers or long jobs.', {'code':S('Python source'), 'cwd':S('Working directory'), 'timeout':SECONDS,'background':BACKGROUND}, ['code']),
     spec('read_file','Read a UTF-8 local file. For large files use offset (zero-based character position) and limit to read later sections.', {'path':S('Absolute or workspace-relative path'),'offset':{'type':'integer','minimum':0},'limit':{'type':'integer','minimum':1,'maximum':100000}}, ['path']),
@@ -54,7 +73,7 @@ TOOLS = [
     spec('history','Built-in workspace version control: a snapshot of all project files is stored under backup/ at the end of every run. list shows recent versions, newest first. snapshot saves one now. diff lists files added/removed/modified since a version (or between version and version2) — pass path for a unified text diff. show returns a file\'s content at a version. restore reverts one file via path, or every file in the version via all=true (prune=true also deletes files created after that version).', {'action':{'type':'string','enum':['list','snapshot','diff','show','restore']},'version':N,'version2':N,'path':S('Workspace-relative file path'),'all':{'type':'boolean','description':'Restore every file recorded in the version'},'prune':{'type':'boolean','description':'With all: delete files that did not exist in the version'},'label':S('Note stored with a manual snapshot'),'limit':N},['action']),
     spec('web_fetch','Fetch any URL and return response text.', {'url':S('URL')}, ['url']),
     spec('web_search','Search the public web without opening or controlling a browser window. Returns result titles, URLs and snippets; use web_fetch to inspect selected pages. Ideal for delegated or parallel research.', {'query':S('Search terms'),'limit':{'type':'integer','minimum':1,'maximum':10}}, ['query']),
-    spec('crawler','Use McCode File Scout for continuous public file and HTML source-text discovery. Actions: create, list, status, start, stop, results, configure, save. Each instance has independent runs/results/Sheets queues. create returns a new bot ID; pass instance_id to address it. First bot uses saved settings; additional bots start blank. save replaces the single shared settings profile. Filters are optional and combined with AND. Dates exclude unknown dates; equal dates mean rolling last 24 hours. Start returns immediately; check results/status later.', {'action':{'type':'string','enum':['create','list','status','start','stop','results','configure','save','archive_start','archive_stop','archive_status']},'url':S('Archive homepage'),'folder':S('Absolute local output folder'),'media':{'type':'boolean'},'instance_id':S('Crawler instance ID returned by create/list; omit for first bot'),'settings':{'type':'object','properties':{'file_name':S('Optional partial filename or * ? wildcard; blank allows any filename'),'extensions':{'type':'array','items':{'type':'string'},'description':'Optional file types such as pdf, iso; [] allows any type'},'web_text':S('Optional literal case-insensitive text in raw website HTML, including scripts/comments'),'terms':{'type':'array','items':{'type':'string'}},'seeds':{'type':'array','items':{'type':'string'}},'start_date':S('YYYY-MM-DD or blank for no lower bound'),'end_date':S('YYYY-MM-DD or blank for no upper bound'),'date_policy':{'type':'string','enum':['upload_only','published_or_modified']},'repeat_seconds':{'type':'integer','minimum':60},'max_pages_per_cycle':{'type':'integer','minimum':1,'maximum':1000}}},'limit':{'type':'integer','minimum':1,'maximum':5000}}, ['action']),
+    spec('crawler','Use McCode File Scout for continuous public file and HTML source-text discovery. Actions: create, list, status, start, stop, results, configure, save. Each instance has independent runs/results/Sheets queues. create returns a new bot ID; pass instance_id to address it. First bot uses saved settings; additional bots start blank. save replaces the single shared settings profile. Filters are optional and combined with AND. Dates exclude unknown dates; equal dates mean rolling last 24 hours. Start returns immediately; check results/status later.', {'action':{'type':'string','enum':['create','list','status','start','stop','results','configure','save','archive_start','archive_stop','archive_status']},'url':S('Archive homepage; clearnet uses integrated Chromium and .onion uses integrated Tor Browser automatically'),'folder':S('Absolute local output folder'),'media':{'type':'boolean'},'instance_id':S('Crawler instance ID returned by create/list; omit for first bot'),'settings':{'type':'object','properties':{'file_name':S('Optional partial filename or * ? wildcard; blank allows any filename'),'extensions':{'type':'array','items':{'type':'string'},'description':'Optional file types such as pdf, iso; [] allows any type'},'web_text':S('Optional literal case-insensitive text in raw website HTML, including scripts/comments'),'terms':{'type':'array','items':{'type':'string'}},'seeds':{'type':'array','items':{'type':'string'}},'start_date':S('YYYY-MM-DD or blank for no lower bound'),'end_date':S('YYYY-MM-DD or blank for no upper bound'),'date_policy':{'type':'string','enum':['upload_only','published_or_modified']},'repeat_seconds':{'type':'integer','minimum':60},'max_pages_per_cycle':{'type':'integer','minimum':1,'maximum':1000}}},'limit':{'type':'integer','minimum':1,'maximum':5000}}, ['action']),
     spec('browser','Clear web only, shared in-app Chromium. Use tabs then snapshot to resume, navigate for a direct URL. Use tor_browser for Tor and .onion. Use web_search for ordinary public research. Click and fill take Playwright selectors. Switch tabs by target ID.', {
         'action':{'type':'string','enum':['navigate','snapshot','click','fill','press','screenshot','evaluate','tabs','new_tab','switch_tab','close_tab','release']},
         'url':S('Clear URL for navigate or new_tab'),'selector':S('Playwright selector'),'text':S('Text or key'),'script':S('JavaScript expression'),'target':S('Tab ID for switch_tab')}, ['action']),
@@ -72,7 +91,12 @@ TOOLS = [
     spec('computer','Control the Windows desktop. Actions: screenshot, click, double_click, right_click, move, drag, type, press, hotkey, scroll, release. Screenshot before coordinate actions; coordinates are primary-screen pixels. Images require verified model vision support. Windows desktop ownership lasts the whole workflow; release before GUI delegation. Never run shell commands via GUI.', {'action':S('Action'),'x':N,'y':N,'text':S('Text or key for press'),'keys':{'type':'array','items':{'type':'string'}},'amount':N}, ['action']),
     spec('memory','Read or store persistent cross-chat memory.', {'key':S('Memory key'),'value':S('Value to store; omit to read')}),
     spec('skills','List skills or read a named skill.', {'name':S('Skill directory name; omit to list')}),
-    spec('subagent','Spawn a subagent with actual tools and its own context. This is the PREFERRED way to handle any bounded subtask — call it liberally. Multiple subagent calls in one reply run concurrently; fire several at once whenever work can be split. Assign a bounded task, explicit file ownership for edits, and verification criteria. It receives the parent last four prompts as background. Waits for its result. When team/manager execution is explicitly activated, the top-level roster manager — including the root solver of a Harness² trial — may set name to a persistent roster bot; for a McCode API model profile that bot then runs in the same trial workspace with its configured role, instructions, model and enforced tool/MCP allowlists. Nested workers and restricted Harness² selector/proposer sessions cannot start roster bots or a nested Harness² cycle. Omit name for an ordinary subagent; any active roster restrictions still apply.', {'task':S('Self-contained assignment, scope, file ownership and expected verification'),'profile':S('Exact configured profile ID or unique profile name; omitted selects the worker profile when available'),'name':S('Agent name, or exact persistent roster bot name when the top-level manager delegates'),'harness2':{'type':'object','description':'Explicit per-assignment Harness² request for a named persistent roster bot. Use only for bounded substantial worker assignments; ordinary assignments omit this or set enabled=false. Nested Harness² inside an existing trial is rejected.','properties':{'enabled':{'type':'boolean','description':'true runs independent Harness² trials for this assignment; false or omitted uses the normal direct worker path'},'k':{'type':'integer','minimum':1,'maximum':4,'description':'Optional number of independent parallel trials, overriding the configured default'},'mode':{'type':'string','enum':['parallel'],'description':'Per-assignment Harness² supports parallel independent trials only'}},'additionalProperties':False}}, ['task']),
+    spec('context_engine','Repository intelligence and context-control methods: token/section budgets, cache-aware prompt composition, repo maps, BM25/AST retrieval, symbol graphs, memory notes, compaction, handoffs, plans, and context snapshots. Pass action plus action-specific fields; detailed per-method manuals are available as context-1 through context-40.', {'action':{'type':'string','enum':family_actions('context')},'workspace':S('Optional workspace override'),'query':S('Retrieval or memory query'),'text':S('Text payload'),'id':S('Artifact/object identifier'),'limit':{'type':'integer','minimum':1,'maximum':100}},['action']),
+    spec('execution_guard','Execution safety and process-control methods: permission policies, scoped rules, command/path/network risk checks, tool-schema validation and pinning, secret redaction, output sanitization, tracked process trees, persistent shell sessions, approval records, snapshots, effect contracts, and cleanup. Pass action plus action-specific fields; manuals are execution-1 through execution-40.', {'action':{'type':'string','enum':family_actions('execution')},'workspace':S('Optional workspace override'),'command':S('Command for risk/process methods'),'id':S('Policy/rule/job/approval/effect/snapshot identifier'),'text':S('Text payload'),'path':S('Path payload')},['action']),
+    spec('observability','Local tracing, audit, recovery, and telemetry methods: traces/spans/events, run manifests, token/cost/latency metrics, failure labels, loop/stagnation detection, side-effect reconciliation, checkpoints, replay comparison, hash-chained audit, OTLP-shaped export, dashboards, and cleanup. Pass action plus action-specific fields; manuals are observability-1 through observability-40.', {'action':{'type':'string','enum':family_actions('observability')},'workspace':S('Optional workspace override'),'id':S('Trace/span/checkpoint/audit/replay identifier'),'trace_id':S('Trace identifier'),'span_id':S('Span identifier'),'name':S('Metric or span name'),'value':N},['action']),
+    spec('orchestration','Planning and multi-agent coordination methods: bounded task packets, role prompts, delegator plans, fresh-context filters, progress ledgers, dependency/wave scheduling, isolated trial workspaces, trajectory comparison, reflections, behavioral rules, skills, capability/model routing, escalation, budgets, human gates, and cleanup. Pass action plus action-specific fields; manuals are orchestration-1 through orchestration-40.', {'action':{'type':'string','enum':family_actions('orchestration')},'workspace':S('Optional workspace override'),'task':S('Task text'),'goal':S('Goal text'),'role':S('Role template name'),'id':S('Artifact identifier'),'query':S('Retrieval query')},['action']),
+    spec('verification_lab','Evaluation and release-verification methods: eval cases/suites, deterministic graders, trajectory/file-scope/test evidence checks, reproduction tests, change-aware test selection, disposable patch validation, mutation survivors, coverage hints, pass^k, variance, cost-quality, judge validation, failure taxonomy, flakiness, CI gates, and cleanup. Pass action plus action-specific fields; manuals are verification-1 through verification-40.', {'action':{'type':'string','enum':family_actions('verification')},'workspace':S('Optional workspace override'),'case':S('Evaluation case name'),'suite':S('Evaluation suite name'),'command':S('Verification command'),'path':S('Path payload'),'id':S('Artifact identifier')},['action']),
+    spec('subagent','Spawn a subagent with actual tools and its own context. This is the PREFERRED way to handle any bounded subtask — call it liberally. Multiple subagent calls in one reply run concurrently; fire several at once whenever work can be split. Assign a bounded task, explicit file ownership for edits, and verification criteria. It receives the parent last four prompts as background. Waits for its result. When team/manager execution is explicitly activated, the top-level roster manager — including the root solver of a Harness² trial — may set name to a persistent roster bot; for a McCode API model profile that bot then runs in the same trial workspace with its configured role, instructions, model and enforced tool/MCP allowlists; external CLI solver profiles fail closed because McCode cannot enforce restrictions outside its tool dispatch. Nested workers and restricted Harness² selector/proposer sessions cannot start roster bots or a nested Harness² cycle. Omit name for an ordinary subagent; any active roster restrictions still apply.', {'task':S('Self-contained assignment, scope, file ownership and expected verification'),'profile':S('Exact configured profile ID or unique profile name; omitted selects the worker profile when available'),'name':S('Agent name, or exact persistent roster bot name when the top-level manager delegates'),'harness2':{'type':'object','description':'Explicit per-assignment Harness² request for a named persistent roster bot. Use only for bounded substantial worker assignments; ordinary assignments omit this or set enabled=false. Nested Harness² inside an existing trial is rejected.','properties':{'enabled':{'type':'boolean','description':'true runs independent Harness² trials for this assignment; false or omitted uses the normal direct worker path'},'k':{'type':'integer','minimum':1,'maximum':4,'description':'Optional number of independent parallel trials, overriding the configured default'},'mode':{'type':'string','enum':['parallel'],'description':'Per-assignment Harness² supports parallel independent trials only'}},'additionalProperties':False}}, ['task']),
     spec('vault','List saved password, address, or card metadata, or autofill an item into the current in-app browser tab. Does not return secret values. Passwords only fill their exact saved origin.', {'action':S('list or autofill'),'kind':S('password, address, card; optional filter'),'url':S('Optional website URL to match logins'),'id':S('Vault item ID to autofill'),'selectors':{'type':'object','description':'Optional mapping of saved field names to page CSS selectors','additionalProperties':{'type':'string'}}}, ['action']),
     spec('marketplace','Discover and connect MCP servers from five marketplaces. Actions: list, search, install. Browser-only search results include a browse_url. Install accepts a server.json manifest, client mcpServers configuration, or direct command/url object.', {'action':S('list, search, install'),'catalog':S('official, smithery, glama, pulsemcp, mcpso'),'query':S('Search term'),'config':{'type':'object'},'name':S('Optional server name')}, ['action']),
     spec('ssh','Use saved SSH connections for remote shell commands and SFTP file transfers. Actions: list_connections, exec, upload, download, list. Add connections in McCode SSH settings.', {'action':S('Action'),'id':S('Saved SSH connection ID'),'command':S('Remote shell command'),'local':S('Local file path'),'remote':S('Remote path'),'timeout':N}, ['action']),
@@ -152,6 +176,29 @@ class ToolRuntime:
             'tool':tool,'arguments':json.dumps(arguments,ensure_ascii=False,default=str),
             'result':result,'duration_ms':round((time.perf_counter()-started)*1000,1)})
 
+    def capsule_context(self):
+        value=self.cfg.get('_capsule')
+        return value if isinstance(value,dict) and value.get('id') and value.get('workspace') else None
+
+    def capture_capsule_preedit(self,path):
+        ctx=self.capsule_context()
+        if not ctx:return
+        try:
+            from .capsules import store_for
+            store_for(ctx['workspace']).capture_pre_edit(ctx['id'],path)
+        except Exception:
+            pass
+
+    def record_capsule_check(self,tool,arguments,result):
+        ctx=self.capsule_context()
+        if not ctx or not isinstance(result,dict) or 'exit_code' not in result:return
+        try:
+            from .capsules import store_for
+            command=arguments.get('command') or arguments.get('code') or json.dumps(arguments,ensure_ascii=False,default=str)
+            store_for(ctx['workspace']).record_check(ctx['id'],{'tool':tool,'command':command,'exit_code':result.get('exit_code'),'output':result.get('output',''),'passed':result.get('exit_code')==0})
+        except Exception:
+            pass
+
     async def h2_checked(self,tool,arguments,operation):
         if not self.cfg.get('_h2_trial'):return await operation()
         started=time.perf_counter()
@@ -173,6 +220,16 @@ class ToolRuntime:
 
     async def run(self,name,a):
         if not isinstance(a,dict):raise ValueError('Tool arguments must be a JSON object.')
+        if self.cfg.get('_pc_assist'):
+            from . import pc_assist
+            outcome=await pc_assist.check(self,name,a)
+            if outcome is not None:return outcome
+        try:
+            from .collaboration import check_tool_boundaries
+            boundary=check_tool_boundaries(self.cfg,name,a)
+        except Exception as exc:
+            boundary=str(exc) if exc else None
+        if boundary:raise ValueError(boundary)
         allowed=roster_builtin_allowlist(self.cfg)
         if allowed is not None and name not in allowed:
             raise ValueError(f'Tool {name!r} is not allowed for this roster bot.')
@@ -189,6 +246,7 @@ class ToolRuntime:
             action=a.get('action')
             if action=='status':return await bot_runtime.status()
             if action=='start':return await bot_runtime.start()
+            if action=='install':return await bot_runtime.install(a.get('packages'))
             if action=='command':return await bot_runtime.command(a.get('command'),a.get('timeout',120))
             raise ValueError('Unknown bot computer action.')
         from .store import is_scratch
@@ -221,13 +279,15 @@ class ToolRuntime:
                     return await terminal.execute(args)
                 from .terminal_service import execute
                 return await execute(args)
-            return await self.h2_checked('terminal',args,invoke_terminal)
+            result=await self.h2_checked('terminal',args,invoke_terminal)
+            self.record_capsule_check('terminal',args,result)
+            return result
         if name=='python':
             code=self.trial_isolation.rewrite_text(a['code']) if self.trial_isolation else a['code']
             check_args=a|{'code':code,'cwd':cwd}
             async def invoke_python():
                 p=ROOT/'data'/('script-'+os.urandom(6).hex()+'.py');p.write_text(code,'utf-8')
-                args=[python_executable(),str(p)]
+                args=[await asyncio.to_thread(python_executable),str(p)]
                 if a.get('background'):return self.background(args,cwd)
                 from .file_changes import FileChanges
                 watcher=FileChanges(cwd).start()
@@ -237,22 +297,33 @@ class ToolRuntime:
                     modified=await asyncio.to_thread(watcher.stop)
                     if modified and self.emit:await self.emit({'type':'files_changed','chat_id':self.cfg.get('_browser_session'),'modified_files':modified})
                 return result|{'modified_files':modified}
-            return await self.h2_checked('python',check_args,invoke_python)
+            result=await self.h2_checked('python',check_args,invoke_python)
+            self.record_capsule_check('python',check_args,result)
+            return result
         if name=='read_file':
             offset=int(a.get('offset',0));limit=int(a.get('limit',100000))
             if offset<0 or not 1<=limit<=100000:raise ValueError('offset must be >=0 and limit between 1 and 100000')
-            with self.path(a['path']).open('r',encoding='utf-8-sig') as source:
+            target=self.path(a['path'])
+            with target.open('r',encoding='utf-8-sig') as source:
                 # Read in chunks to avoid loading an entire large file into memory.
                 remaining=offset
                 while remaining:
                     chunk=source.read(min(65536,remaining))
                     if not chunk:return ''
                     remaining-=len(chunk)
-                return source.read(limit)
+                content=source.read(limit)
+            try:
+                normalized=str(target).replace(chr(92),'/')
+                if '/.mccode/agent-docs/' in normalized:
+                    from .agent_docs import record_usage
+                    record_usage(self.cfg['workspace'],normalized.split('/.mccode/',1)[1],tokens=len(content)//4)
+            except Exception:
+                pass
+            return content
         if name in ('list_files','search_text'):return await asyncio.to_thread(self.discover,name,a)
         if name=='write_file':
             from . import backups
-            p=self.path(a['path'],write=True);backups.rotate(self.cfg['workspace'],p)
+            p=self.path(a['path'],write=True);self.capture_capsule_preedit(p);backups.rotate(self.cfg['workspace'],p)
             p.parent.mkdir(parents=True,exist_ok=True);p.write_text(a['content'],'utf-8');return {'written':str(p)}
         if name=='edit_file':
             from . import backups
@@ -267,6 +338,7 @@ class ToolRuntime:
             if count==0:raise ValueError('old text was not found in file; read_file first to verify exact lines and indentation.')
             if count>1 and not a.get('replace_all'):
                 raise ValueError(f'old text matched {count} places; include more surrounding lines to make it unique or pass replace_all=true.')
+            self.capture_capsule_preedit(p)
             backups.rotate(self.cfg['workspace'],p)
             updated=content.replace(old,new) if a.get('replace_all') else content.replace(old,new,1)
             p.write_text(updated,'utf-8')
@@ -396,6 +468,21 @@ class ToolRuntime:
         if name=='schedule':
             from .schedules import tool
             return await tool(a)
+        if name in ('context_engine','execution_guard','observability','orchestration','verification_lab'):
+            payload=dict(a)
+            nested=payload.pop('args',None)
+            if isinstance(nested,dict):payload={**nested,**payload}
+            if name=='context_engine':
+                from . import context_engine as module
+            elif name=='execution_guard':
+                from . import execution_guard as module
+            elif name=='observability':
+                from . import observability as module
+            elif name=='orchestration':
+                from . import orchestration as module
+            else:
+                from . import verification_lab as module
+            return await asyncio.to_thread(module.run,self.cfg,payload)
         raise ValueError('Unknown tool: '+name)
 
     def discover(self,name,a):

@@ -1,0 +1,10 @@
+const assert=require('node:assert/strict');
+global.window={McLab:{register:s=>global.s=s}};require('../../web/lab/recorder.js');
+const e=s.engine,t=e.sample();t.steps[1].value='private';
+assert.equal(e.protect(t).steps[1].value,'{{input_2}}');
+assert.equal(e.reorder(t.steps,1,0)[0].kind,'fill');
+assert.throws(()=>e.protect({...t,steps:[t.steps[0],t.steps[0]]}));
+assert.throws(()=>e.protect({...t,steps:[{...t.steps[0],frame:'https://invalid/'}]}));
+const calls=[];
+const c={alive:()=>true,cleanup:()=>{},preview:async p=>{calls.push(p.action);return {id:'qa',seq:1}}};
+(async()=>{const l=await e.play(c,t,760,{},()=>{},t.url,()=>false);assert.equal(l.length,4);assert.deepEqual(calls,['open','click','fill','click','assert','close'])})();

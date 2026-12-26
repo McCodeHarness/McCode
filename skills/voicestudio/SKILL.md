@@ -22,7 +22,7 @@ the backend only exists while the app is open.
 Examples:
 
 ```json
-{"action":"speak","text":"Hello there."}
+{"action":"speak","text":"Hello Michael."}
 {"action":"speak","text":"A short narration.","voice":"<ID returned by voices>","output":"voice/narration.wav"}
 {"action":"transcribe","file":"voice/narration.wav","response_format":"verbose_json"}
 ```
@@ -50,7 +50,7 @@ Optional McCode config (these defaults require no config edit):
 {
   "voicestudio": {
     "url": "http://127.0.0.1:3900",
-    "exe": "%LOCALAPPDATA%\\Programs\\VoiceStudio\\VoiceStudio.exe"
+    "exe": "C:\\Users\\Michael\\AppData\\Local\\Programs\\VoiceStudio\\VoiceStudio.exe"
   }
 }
 ```
@@ -91,4 +91,3 @@ OpenAI-compatible endpoints on the backend:
 - Install/reinstall: `powershell -ep bypass -c "irm https://voicestudio.sh/install.ps1|iex"`
 
 Do not uninstall, reinstall, or download models just to check integration status.
-

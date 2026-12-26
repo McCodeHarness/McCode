@@ -15,6 +15,8 @@ from urllib.robotparser import RobotFileParser
 from bs4 import BeautifulSoup
 import httpx
 
+from .browser_archive import archive_browser_kind, is_onion_url, open_archive_client
+
 AGENT = "McCodeArchive"
 MIB = 1024 * 1024
 MEDIA = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
@@ -29,7 +31,8 @@ def clean(value, base=""):
         if len(value) > 2048 or "\\" in value:
             return None
         url = httpx.URL(urljoin(base, value))
-        if url.scheme not in ("http", "https") or not url.host or url.userinfo or url.port is not None:
+        onion = (url.host or '').rstrip('.').casefold().endswith('.onion')
+        if url.scheme not in ("http", "https") or not url.host or url.userinfo or (url.port is not None and not onion):
             return None
         if re.search(r"(?i)(?:token|secret|password|sessionid|api[-_]?key|/logout|/signout)", unquote(url.path)):
             return None
@@ -47,23 +50,6 @@ async def resolve(host):
         raise ValueError("Enter a public website address.")
     return str(min(addresses, key=lambda ip: ip.version))
 
-
-async def fetch(client, url, address, cap):
-    # Pin the validated address throughout a run, retaining the site's TLS name.
-    target = httpx.URL(url)
-    client.cookies.clear()
-    async with client.stream("GET", target.copy_with(host=address),
-                             headers={"Host": target.netloc.decode("ascii")},
-                             extensions={"sni_hostname": target.raw_host.decode("ascii")}) as response:
-        headers = response.headers
-        if response.status_code != 200:
-            return response.status_code, headers, b""
-        data = bytearray()
-        async for chunk in response.aiter_bytes(65536):
-            if len(data) + len(chunk) > cap:
-                raise ValueError("File exceeds size limit")
-            data.extend(chunk)
-        return 200, headers, bytes(data)
 
 
 def parse_page(data, url, directives):
@@ -109,7 +95,9 @@ class Archive:
             raise ValueError("Choose between 1 and 5,000 URLs.")
         dest = folder / (datetime.now().strftime("site-%Y%m%d-%H%M%S-") + secrets.token_hex(3))
         dest.mkdir(parents=True)
-        self.status = dict(running=True, state="Checking robots.txt", url=url, output=str(dest),
+        browser = archive_browser_kind(url)
+        self.status = dict(running=True, state="Opening " + ("Tor Browser" if browser == "tor" else "Chromium"),
+                           url=url, output=str(dest), browser=browser,
                            folder=str(folder), limit=limit, checked=0, saved=0, skipped=0, size=0,
                            started=datetime.now(timezone.utc).isoformat(), media=config.get("media") is True)
         self.task = asyncio.create_task(self.run(dest))
@@ -123,14 +111,18 @@ class Archive:
     async def run(self, dest):
         s = self.status
         try:
-            address = await asyncio.wait_for(resolve(urlsplit(s["url"]).hostname), 15)
-            async with httpx.AsyncClient(timeout=12, trust_env=False,
-                                         headers={"User-Agent": AGENT + "/1.0", "Accept-Encoding": "identity"}) as client:
-                await self.crawl(client, address, dest)
+            if not is_onion_url(s["url"]):
+                await asyncio.wait_for(resolve(urlsplit(s["url"]).hostname), 15)
+            client = await open_archive_client(s["url"])
+            final = clean(getattr(client, "final_url", ""), s["url"])
+            if final and urlsplit(final)[:2] != urlsplit(s["url"])[:2]:
+                raise ValueError("The homepage redirects to a different origin. Enter the final homepage address to archive it.")
+            async with client:
+                await self.crawl(client, dest)
         except asyncio.CancelledError:
             s["state"] = "Stopped"
             raise
-        except ValueError as exc:
+        except (ValueError, RuntimeError) as exc:
             s["state"] = str(exc)
         except Exception as exc:
             s["state"] = f"Archive interrupted ({type(exc).__name__}). Check the homepage and output folder."
@@ -141,12 +133,12 @@ class Archive:
             except OSError:
                 s["state"] = "Could not write summary. Check available disk space."
 
-    async def crawl(self, client, address, dest):
+    async def crawl(self, client, dest):
         s = self.status
         seed = s["url"]
         origin = urlsplit(seed)[:2]
         rules = RobotFileParser()
-        code, _, body = await asyncio.wait_for(fetch(client, urljoin(seed, "/robots.txt"), address, MIB), 20)
+        code, _, body, _, _ = await asyncio.wait_for(client.fetch(urljoin(seed, "/robots.txt"), MIB), 30)
         if code not in (200, 404, 410):
             raise ValueError(f"Cannot verify robots.txt (HTTP {code}). Check the site's final homepage address.")
         rules.parse(body.decode("utf-8-sig", "replace").splitlines())
@@ -175,13 +167,14 @@ class Archive:
                     if not rules.can_fetch(AGENT, url):
                         raise ValueError("Excluded by robots.txt")
                     await asyncio.sleep(delay)
-                    code, headers, data = await asyncio.wait_for(fetch(client, url, address, 8 * MIB), 30)
+                    code, headers, data, final_url, redirected = await asyncio.wait_for(client.fetch(url, 8 * MIB), 30)
                     record["status"] = code
-                    if code in (301, 302, 303, 307, 308):
-                        target = clean(headers.get("location", ""), url)
-                        if target:
+                    if redirected:
+                        target = clean(final_url, url)
+                        if target and target != url:
                             record["redirect"] = target
                             enqueue(target)
+                        raise ValueError("Redirected")
                     if code != 200:
                         raise ValueError(f"HTTP {code}")
                     mime = headers.get("content-type", "").split(";")[0].lower().strip()

@@ -24,3 +24,13 @@ temp/
 kaggle.json
 .vscode/
 .idea/
+
+# Local/generated release and device artifacts
+mccode/build_manifest.json
+android/build/
+android/dist/
+android/keystore/
+android/res/raw/pairing_token.txt
+resources/McCode-Companion.apk
+.mccode/
+mccode/private_solver_module.txt

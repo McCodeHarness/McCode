@@ -4,7 +4,7 @@ A local dashboard for continuous public-web file discovery and incremental Googl
 
 ## Launch
 
-Start the service from the workspace:
+Start the service from the repository root:
 
 ```powershell
 .\.venv\Scripts\python.exe -m tools.file_crawler.server
@@ -15,7 +15,7 @@ Dashboard: **http://127.0.0.1:5127/**. It binds only to this PC. The service kee
 Dependencies are listed in `requirements.txt`. Install them into the McCode venv if needed:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r .\tools\file_crawler\requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r tools\file_crawler\requirements.txt
 ```
 
 ## Search settings
@@ -41,11 +41,11 @@ The exact columns are:
 | search term | hosting site URL | date uploaded | link to file for download |
 |---|---|---|---|
 
-The dashboard's **Connect Google & create sheet** action uses your desktop OAuth client in `data/google-client.json`. Google opens its normal authorization screen. Sign in with the configured account (`user@example.invalid` by default); the callback verifies that exact email before creating the spreadsheet. The application does not use or save the Google account password.
+The dashboard's **Connect Google & create sheet** action uses the desktop OAuth client JSON file and Google account email configured in the advanced settings. Google opens its normal authorization screen. The callback verifies the configured account email before creating the spreadsheet. The application does not use or save the Google account password.
 
 After authorization it creates **File Scout — discovered files**, with a **Crawler results** worksheet and these four headings. The OAuth refresh credential is stored encrypted in `data/file-crawler/google-token.dpapi`. Pending OAuth state is also encrypted and can survive a service restart for up to ten minutes.
 
-The existing CRM client must permit the requested Sheets scope, have the Google Sheets API enabled, and accept the loopback redirect used by the application. If Google rejects that client, configure a suitable desktop OAuth client in the advanced settings rather than changing unrelated CRM files.
+The OAuth client must permit the requested Sheets scope, have the Google Sheets API enabled, and accept the loopback redirect used by the application. If Google rejects the client, configure a suitable desktop OAuth client in the advanced settings.
 
 An existing spreadsheet and explicit service-account/authorized-user JSON file can be configured instead. A service account must have edit access to that spreadsheet. Existing nonmatching headings are not overwritten. Creating a sheet does not automatically make its contents public; its owner controls sharing.
 
@@ -53,10 +53,10 @@ Matching files are written to SQLite first. The Sheets sink appends up to 25 row
 
 ## Local files
 
-- `.\data\file-crawler\crawl.sqlite3`: results, saved settings, and crawl frontier.
-- `.\data\file-crawler\sheets-outbox.sqlite3`: Sheets delivery journal.
-- `.\data\file-scout.stdout.log` and `.stderr.log`: server output. OAuth callback URLs are not written to access logs.
-- `.\data\file-scout-dashboard.png`: dashboard validation image.
+- `data\file-crawler\crawl.sqlite3`: results, saved settings, and crawl frontier.
+- `data\file-crawler\sheets-outbox.sqlite3`: Sheets delivery journal.
+- `data\file-scout.stdout.log` and `.stderr.log`: server output. OAuth callback URLs are not written to access logs.
+- `data\file-scout-dashboard.png`: dashboard validation image.
 
 This is a standalone service beside McCode. It does not alter the compiled McCode harness or its model/MCP configuration.
 

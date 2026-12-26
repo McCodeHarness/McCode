@@ -23,9 +23,8 @@ SESSION = 'mccode-llm'
 MODEL = 'qwen3:8b'
 GPUS = ['L4', 'T4']
 BUDGET = 900
-import os
-TUNNEL_HOST = os.getenv('MCCODE_TUNNEL_HOST', '')
-TUNNEL_ID = os.getenv('MCCODE_TUNNEL_ID', '')
+TUNNEL_HOST = 'mccodelab.thegeekgods.com'
+TUNNEL_ID = '4e414c8e-611e-46f1-b9ea-fc7f885846e2'
 TUNNEL_CREDS = 'colab-tunnel.json'
 _task = None
 
@@ -221,7 +220,6 @@ async def _bringup(cfg, note=None):
             await _wait_exit(tools, pull_id, 600)
 
         await tell('Opening the tunnel to the Colab model')
-        if not TUNNEL_HOST or not TUNNEL_ID: raise ValueError('Set MCCODE_TUNNEL_HOST and MCCODE_TUNNEL_ID.')
         creds = store.DATA / TUNNEL_CREDS
         if not creds.exists():
             raise ValueError(f'{TUNNEL_CREDS} is missing from the data directory.')
